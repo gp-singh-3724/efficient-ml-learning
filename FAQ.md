@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Neural network basics](#neural-network-basics)
 
 ---
 
@@ -425,3 +425,77 @@ the iPhone/iPad Pro "LiDAR Scanner" (a small ToF array for AR and autofocus), an
   PointPillars (turns the cloud into a 2-D "pseudo-image" so ordinary fast 2-D convs can be used).
 - **Try it on a microcontroller:** small ToF sensors such as ST's **VL53L5CX** (8×8 multi-zone ranging over I²C, a
   few metres of range) are a cheap way to experiment with depth data and TinyML on an MCU.
+
+---
+
+## Neural network basics
+
+*Questions after 3Blue1Brown Chapter 1. Full answers with maths, figures and the experiment code are in the
+[study guide discussion](00-foundations/01-3b1b-neural-networks/README.md#discussion-my-questions-after-chapter-1). Numbers below are measured on MNIST.*
+
+### Q: How do we decide the number of neurons and layers? Is accuracy related to it?
+*Asked 12 Dec 2026*
+
+There is no formula. Theory says *one* wide-enough hidden layer can approximate any function (universal approximation),
+and depth makes some functions exponentially cheaper. In practice the size is set by task complexity, the amount of data
+(too many parameters → overfitting), the budget (memory, latency, energy: decisive on an MCU), proven starting
+architectures, and search (grid / random search, NAS). Measured: 1 hidden layer with 2 → 16 → 128 → 512 neurons gives
+56.7% → 92.7% → 96.4% → 97.5% (diminishing returns). Going from 2 to 6 layers of 16 gave *no* gain (92.4% → 89.6%) on this easy task.
+
+### Q: What do layers and neurons represent? What does an activation value mean?
+*Asked 12 Dec 2026*
+
+A **neuron is a feature detector**: its weights define a pattern, and its **activation (0–1) is how strongly that pattern
+is present in the current input**. A **layer is a new description of the input**: 784 pixel values → 16 feature
+strengths → 10 digit scores. Activations are **computed, never chosen**: they change with every input. What training
+chooses are the weights and biases.
+
+### Q: How does one layer affect the next?
+*Asked 12 Dec 2026*
+
+Each neuron takes a **weighted vote** of all neurons in the previous layer: $a_j = \sigma(\sum_k w_{jk} a_k + b_j)$.
+A positive weight excites, a negative weight inhibits, and the size is the strength. Features flow forward; during
+training the blame for errors flows backward. Across layers the sensitivities multiply, which is why gradients can vanish.
+
+### Q: Are weights like radio knobs we tune to find the station?
+*Asked 12 Dec 2026*
+
+Yes for **weights and biases** (13,002 knobs); no for **activations**, which are the *sound*, produced by the knobs plus the
+input. The differences: all knobs are tuned together, one setting must work for all 60,000 images, and trying settings
+is impossible ($10^{13002}$ combinations). The **gradient** tells every knob at once which way to turn, for the cost of
+about one forward plus one backward pass.
+
+### Q: How do we choose the weights? Are they random?
+*Asked 12 Dec 2026*
+
+They **start random, at a carefully derived scale**, then training sets them. All-zero start: the neurons stay identical
+forever (symmetry), giving 24.2%. Tiny start: 20.9%. Too large: 89.2%. **Scaled $\mathcal{N}(0, 1/n_{in})$ (Xavier): 93.7%.**
+The scale comes from $\operatorname{Var}(z) = n\operatorname{Var}(w)\,\mathbb{E}[a^2]$, chosen so signals keep the same size in
+every layer ($2/n_{in}$, called He initialisation, for ReLU).
+
+### Q: Why sigmoid, and why did we move to ReLU? Is it hit and trial?
+*Asked 12 Dec 2026*
+
+Some nonlinearity is required: without it the layers collapse into one linear map (measured 92.1% ≈ linear 91.8%).
+The sigmoid was chosen for reasons: it is a smooth version of the on/off step (so it is differentiable), it saturates like
+a neuron's firing rate, and it can be read as a probability. But its slope is at most 0.25, and backprop multiplies
+slopes layer by layer. In a 10-layer net the first layer's gradient was **10⁸× smaller** than the last, and it learned
+nothing (11.3%). ReLU's slope is exactly 1 when active, so the same network reaches 95.5%. It is also cheaper (a single
+comparison, no $e^x$) and int8-friendly. This was analysed mathematically, then confirmed by experiment: not trial and error.
+
+### Q: Why do we need a bias? Is it the same for every neuron?
+*Asked 12 Dec 2026*
+
+The bias is the neuron's **threshold**: it fires when $\sum w a > -b$, so the bias shifts the decision boundary away from
+the origin. A single neuron cannot learn "fire when x > 3" without one. **Every neuron has its own learned bias** (42 in
+the video's network). On MNIST, removing them barely mattered (90.46% vs 90.41%) because other neurons compensate, but
+they cost almost nothing, so they are kept. They are dropped only when BatchNorm follows, because its shift does the same job.
+
+### Q: Is deep learning just hit and trial?
+*Asked 12 Dec 2026*
+
+No. It is an **experimental science guided by mathematics**, like embedded engineering (datasheet theory plus bench
+measurement). Backprop, weight-init scaling, the need for nonlinearity and ReLU's advantage are **derived**. Universal
+approximation is **proved**. Architecture size, learning rates and why huge networks generalise are still mostly
+**empirical**, but studied systematically (controlled experiments, hyperparameter search, scaling laws that predicted
+GPT-4's loss from models trained with 10,000× less compute).
