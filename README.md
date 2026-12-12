@@ -11,6 +11,7 @@ Each topic is discussed in depth first, then written up here in my own words.
 
 | # | Topic | Status |
 |---|-------|--------|
+| 00 | [Foundations: 3Blue1Brown neural networks](00-foundations/01-3b1b-neural-networks/) | study guide + from-scratch code, watching now |
 | 01 | [Pruning](01-pruning/) | notes + 3 labs written, in discussion |
 | 02 | Quantization | planned |
 | 03 | Knowledge distillation | planned |
