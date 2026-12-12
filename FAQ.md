@@ -1,0 +1,99 @@
+# FAQ
+
+Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
+Each answer links to the chapter section that covers it in depth.
+
+**Topics:** [Resources](#resources) · [Pruning](#pruning)
+
+---
+
+## Resources
+
+### Q: Which MIT lectures cover quantization (and the rest of efficient ML)?
+*Asked 12 Dec 2026*
+
+**MIT 6.5940 "TinyML and Efficient Deep Learning" (EfficientML.ai)** by Prof. Song Han. It is the standard course
+for this whole repo. Quantization is lectures 5 and 6; pruning is lectures 3 and 4.
+
+| Lecture | Link |
+|---|---|
+| Full course playlist | https://www.youtube.com/playlist?list=PL80kAHvQbh-pT4lCkDT53zT8DKmhE0idB |
+| Lecture 5: Quantization Part I (Fall 2024) | https://www.youtube.com/watch?v=ymAzUz3qlIA |
+| Lecture 5: Quantization Part I (Fall 2023) | https://www.youtube.com/watch?v=TSc_BibWRhM |
+| Lecture 6: Quantization Part II (Fall 2023, Zoom) | https://www.youtube.com/watch?v=n72ndSimkB8 |
+| Slides and labs | https://efficientml.ai |
+| Newer recordings | https://www.youtube.com/@MITHANLab/videos |
+
+Note: **quantization** (storing weights in fewer bits, e.g. int8) is different from **quantum computing**.
+
+---
+
+## Pruning
+
+### Q: What is pruning, how does it happen, and what is everything related to it?
+*Asked 12 Dec 2026* · Full answer: [01-pruning](01-pruning/README.md)
+
+Trained networks are over-parameterised: many weights barely affect the output. Pruning removes the least important
+ones, then **fine-tunes** so the remaining weights compensate.
+
+- **Pipeline:** train → score importance → remove the lowest → fine-tune → repeat ([§3](01-pruning/README.md#3-the-pipeline-train--prune--fine-tune))
+- **Granularity** (the key decision): unstructured (single weights) → N:M such as 2:4 → kernel → channel. Only
+  coarse, structured pruning gives a real speed-up on ordinary hardware such as MCUs and CPUs ([§4](01-pruning/README.md#4-granularity-what-to-prune))
+- **Criteria:** all come from one Taylor expansion of the loss: magnitude, Optimal Brain Damage, Optimal Brain Surgeon, first-order Taylor, BN-γ, Wanda ([§5](01-pruning/README.md#5-criteria-which-weights-to-prune))
+- **Per-layer ratios:** layers differ in sensitivity: first layer fragile, big FC layers very redundant ([§6](01-pruning/README.md#6-how-much-to-prune-per-layer))
+- **Measured in our labs:** 90% of weights removed with accuracy kept after fine-tuning, but **no speed-up** for unstructured sparsity (4.48 → 4.46 ms); 50% channel pruning gives 3.5× fewer MACs and 2× real speed-up
+
+---
+
+### Q: What are channels and kernels? Explain with a picture.
+*Asked 12 Dec 2026* · Full answer with diagrams: [§0](01-pruning/README.md#0-background-channels-filters-kernels)
+
+```
+ INPUT (C_in = 3 channels)      FILTER 1 = 3 kernels (one per input channel)    OUTPUT
+ ┌────────┐ Red   ──────────►   [3×3 kernel] ┐                                  ┌──────┐ channel 1
+ │┌────────┐ Green ─────────►   [3×3 kernel] ├─ multiply, add everything ──►  │┌──────┐ channel 2
+ └│┌────────┐ Blue ─────────►   [3×3 kernel] ┘   = 1 output pixel            └│┌──────┐ ...
+  └│        │                   FILTER 2 → output channel 2                    └│      │ channel C_out
+   └────────┘                   ... one filter per output channel               └──────┘
+```
+
+| Word | Meaning |
+|---|---|
+| **Channel** | one 2-D map in a stack. A colour image has 3 (R, G, B); each conv layer outputs one channel per filter |
+| **Kernel** | a small 3×3 grid of weights that looks at **one** input channel |
+| **Filter** | the set of $C_{in}$ kernels that together produce **one** output channel |
+| **Weight tensor** | `[C_out, C_in, K, K]`; our conv2 is `[64, 32, 3, 3]` = 64 filters × 32 kernels = 18,432 weights |
+
+Pruning a **weight** zeros one number; pruning a **kernel** zeros one 3×3 grid; pruning a **channel** deletes a
+whole filter, its output map, **and** the matching kernel in every filter of the next layer. That last one is why
+channel pruning gives real speed-ups.
+
+![conv anatomy](01-pruning/figures/concept_conv_anatomy.png)
+
+---
+
+### Q: Isn't pruning just "hit and trial"? Can't we determine beforehand which synapse or neuron to remove, and what effect it will have?
+*Asked 12 Dec 2026* · Full answer and experiment: [§8b](01-pruning/README.md#8b-is-pruning-just-trial-and-error)
+
+**Partly, but much less than it looks.** The algorithms are deterministic, and the effect of a *small* removal can be
+calculated in advance. What cannot be predicted is a *large combined* removal, or what fine-tuning will repair.
+Measured on our model's 64 conv2 channels (`lab4_predictability.py`):
+
+| Question | Predictable beforehand? | Evidence |
+|---|---|---|
+| Damage of removing **one** channel | **Yes, almost exactly** | 2nd-order Taylor ranks the real damage with correlation 0.998 |
+| Damage to **one layer's** output | **Yes, exactly** | closed-form quadratic: predicted 160485.647 vs measured 160485.672 |
+| Damage of removing **many** together | Only roughly | 32 channels: actual ΔL 0.27 vs 0.007 from adding single damages |
+| The best **set** to remove | No | 2⁶⁴ ≈ 1.8×10¹⁹ subsets for one small layer |
+| Accuracy after fine-tuning, latency on device | No | must be measured |
+
+Why big removals are hard to predict:
+1. **Interactions:** redundant channels look harmless alone, but removing both kills the feature (off-diagonal Hessian terms).
+2. **Taylor is local:** the quadratic approximation is only valid for small changes.
+3. **Combinatorics:** too many subsets, so methods remove a little, re-measure and repeat.
+
+Two extra lessons from the experiment:
+- The filter L2 norm was **useless** (−0.10) because BatchNorm follows the conv and cancels out the filter's scale.
+- 12 of 64 channels **reduced** the loss when removed, which magnitude scores can never detect.
+
+In practice pruning is **estimate with maths → remove a little → measure → repeat**, like tuning embedded firmware.

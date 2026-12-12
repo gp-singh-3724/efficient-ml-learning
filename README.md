@@ -5,6 +5,8 @@ so they can run (and learn) on microcontrollers and edge devices.
 
 Each topic is discussed in depth first, then written up here in my own words.
 
+**[FAQ](FAQ.md)**: every question I asked while learning, with answers.
+
 ## Roadmap
 
 | # | Topic | Status |
