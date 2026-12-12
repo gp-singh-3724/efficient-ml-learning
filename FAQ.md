@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware)
 
 ---
 
@@ -97,3 +97,79 @@ Two extra lessons from the experiment:
 - 12 of 64 channels **reduced** the loss when removed, which magnitude scores can never detect.
 
 In practice pruning is **estimate with maths → remove a little → measure → repeat**, like tuning embedded firmware.
+
+---
+
+## Hardware
+
+### Q: What is an accelerator? I hear the word a lot.
+*Asked 12 Dec 2026*
+
+An **accelerator** is hardware built to do **one kind of computation** much faster and with much less energy than a
+general-purpose CPU. You trade flexibility for efficiency.
+
+Embedded engineers already use small ones: the **AES/crypto engine**, **CRC unit** or **DMA controller** in a
+microcontroller. The CPU *could* do that work in software, but dedicated hardware does it faster and cheaper.
+An **AI accelerator** is the same idea for neural networks.
+
+**Why neural networks suit accelerators so well**
+- ~90%+ of the work is one operation: **multiply-accumulate (MAC)**, `acc += w * x`, inside matrix multiplies and convolutions.
+- The work is **regular and predictable**: no data-dependent branches, so it is easy to parallelise.
+- A CPU spends most of its energy on *overhead*: fetching and decoding instructions, caches, branch prediction.
+  The arithmetic itself is tiny.
+
+**Energy per operation** (45 nm, Horowitz ISSCC 2014). Moving data costs far more than computing:
+
+| Operation | Energy |
+|---|---|
+| 8-bit integer add | 0.03 pJ |
+| 32-bit float multiply | 3.7 pJ |
+| 32-bit read from small on-chip SRAM (8 KB) | 5 pJ |
+| 32-bit read from off-chip DRAM | **640 pJ** (~170× a multiply) |
+
+So an accelerator has two jobs:
+1. Put **many MAC units side by side**.
+2. Keep data in **small local memories and reuse it**, so it rarely touches DRAM.
+
+**Classic design: the systolic array** (Google TPU)
+
+```
+ weights are loaded into the grid once and stay there ("weight stationary")
+
+  x0 ─►[MAC]─►[MAC]─►[MAC]─►[MAC]─►      each [MAC]: acc += w * x
+         │      │      │      │          then passes x to the right
+  x1 ─►[MAC]─►[MAC]─►[MAC]─►[MAC]─►      and the partial sum down
+         │      │      │      │
+  x2 ─►[MAC]─►[MAC]─►[MAC]─►[MAC]─►      every value read from memory
+         │      │      │      │          is reused by a whole row/column
+         ▼      ▼      ▼      ▼
+       outputs (partial sums flow down)
+```
+
+A 4×4 grid does 16 MACs per clock cycle with no instruction fetching. The TPU v1 had a 256×256 grid: 65,536 MACs per cycle.
+
+**Examples, from big to tiny**
+
+| Type | Examples | Where |
+|---|---|---|
+| GPU (general parallel processor) | NVIDIA A100/H100, with *tensor cores* for matrix maths | data centres |
+| ASIC for AI (fixed-function chip) | Google TPU, AWS Inferentia | data centres |
+| NPU in phones / SoCs | Apple Neural Engine, Qualcomm Hexagon | phones, laptops |
+| Edge accelerators | Google Coral Edge TPU, NVIDIA Jetson | cameras, robots |
+| **microNPU next to an MCU** | **Arm Ethos-U55/U65** (with Cortex-M55/M85), **STM32N6** Neural-ART | **TinyML: the target of this repo** |
+| FPGA (reconfigurable logic) | AMD/Xilinx, Intel/Altera | prototypes, custom pipelines |
+
+**Numbers people quote**
+- **TOPS:** tera (10¹²) operations per second.
+- **TOPS/W:** efficiency, which matters most on the edge.
+- **Utilisation:** the fraction of the MAC units actually busy. A big TOPS number is useless if memory cannot feed the units.
+
+**Link to pruning** ([01-pruning §4](01-pruning/README.md#4-granularity-what-to-prune))
+- Our 90%-sparse model was not faster because ordinary hardware still multiplies the zeros. Speed from sparsity
+  needs an accelerator that can **skip zeros**: e.g. EIE (Han et al., 2016), or NVIDIA's **2:4 sparse tensor cores**.
+- Designing the model and the hardware together is called **hardware–software co-design**, a major research area
+  (MIT HAN Lab, Song Han; Eyeriss, Vivienne Sze).
+
+**Learn more**
+- Sze, Chen, Yang, Emer. *Efficient Processing of Deep Neural Networks* (book, 2020), and the tutorial paper of the same name (Proc. IEEE 2017).
+- MIT 6.5930/6.5931 *Hardware Architecture for Deep Learning* (Sze and Emer).
