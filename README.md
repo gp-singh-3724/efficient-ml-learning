@@ -9,12 +9,19 @@ Each topic is discussed in depth first, then written up here in my own words.
 
 | # | Topic | Status |
 |---|-------|--------|
-| 01 | Pruning | in discussion |
+| 01 | [Pruning](01-pruning/) | notes + 3 labs written, in discussion |
 | 02 | Quantization | planned |
 | 03 | Knowledge distillation | planned |
 | 04 | Neural architecture search (NAS) | planned |
 | 05 | Efficient inference on MCUs (TinyML) | planned |
 | 06 | On-device training | planned |
+
+## Setup
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+```
 
 ## Main references
 - MIT 6.5940 TinyML and Efficient Deep Learning (Song Han): https://efficientml.ai
