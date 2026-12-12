@@ -12,6 +12,14 @@ Each answer links to the chapter section that covers it in depth.
 ### Q: Which MIT lectures cover quantization (and the rest of efficient ML)?
 *Asked 12 Dec 2026*
 
+```mermaid
+flowchart LR
+    A["L3–4 Pruning<br/>(01-pruning)"] --> B["L5–6 Quantization<br/>(next chapter)"]
+    B --> C[L7–8 NAS]
+    C --> D[L9 Distillation]
+    D --> E["L10–11 TinyML on MCUs<br/>MCUNet"]
+```
+
 **MIT 6.5940 "TinyML and Efficient Deep Learning" (EfficientML.ai)** by Prof. Song Han. It is the standard course
 for this whole repo. Quantization is lectures 5 and 6; pruning is lectures 3 and 4.
 
@@ -29,6 +37,16 @@ Note: **quantization** (storing weights in fewer bits, e.g. int8) is different f
 
 ### Q: Which playlist is good for deep learning, including the mathematics?
 *Asked 12 Dec 2026*
+
+```mermaid
+flowchart LR
+    S["1. SEE IT<br/>3Blue1Brown<br/>~3 h"] --> B["2. BUILD IT<br/>Karpathy Zero to Hero<br/>~15 h"]
+    B --> P["3. PROVE IT<br/>Prince UDL book +<br/>Strang 18.065 + MML book"]
+    P --> A["4. APPLY IT<br/>Stanford CS231n"]
+    A --> E["Then: MIT 6.5940<br/>EfficientML.ai"]
+    M["Core maths: linear algebra · vector calculus ·<br/>probability · optimisation"] -.-> B
+    M -.-> P
+```
 
 There is no single playlist that is best at both intuition and mathematics, so combine them in this order:
 **see it → build it → prove it → apply it.**
@@ -55,6 +73,20 @@ alongside → CS231n.
 
 ### Q: What about MIT 6.191? (and 6.S191?)
 *Asked 12 Dec 2026*
+
+```mermaid
+flowchart TB
+    subgraph SW["Software track: deep learning"]
+      direction LR
+      s1["6.S191 Intro to DL<br/>(overview bootcamp)"] --> s2[Karpathy / Prince / CS231n] --> s3[6.5940 EfficientML.ai]
+    end
+    subgraph HW["Hardware track: chips"]
+      direction LR
+      h1["6.191 Computation Structures<br/>(gates → RISC-V CPU → caches)"] --> h2["6.5930 Hardware for<br/>Deep Learning"] --> h3[accelerator / co-design]
+    end
+    s3 -.-> X(("Efficient / edge AI<br/>research"))
+    h3 -.-> X
+```
 
 The two numbers look alike but are completely different courses.
 
@@ -89,6 +121,8 @@ The two numbers look alike but are completely different courses.
 
 ### Q: What is pruning, how does it happen, and what is everything related to it?
 *Asked 12 Dec 2026* · Full answer: [01-pruning](01-pruning/README.md)
+
+![granularity](01-pruning/figures/concept_granularity.png)
 
 Trained networks are over-parameterised: many weights barely affect the output. Pruning removes the least important
 ones, then **fine-tunes** so the remaining weights compensate.
@@ -132,6 +166,8 @@ channel pruning gives real speed-ups.
 ### Q: Isn't pruning just "hit and trial"? Can't we determine beforehand which synapse or neuron to remove, and what effect it will have?
 *Asked 12 Dec 2026* · Full answer and experiment: [§8b](01-pruning/README.md#8b-is-pruning-just-trial-and-error)
 
+![predicted vs actual](01-pruning/figures/lab4_predicted_vs_actual.png)
+
 **Partly, but much less than it looks.** The algorithms are deterministic, and the effect of a *small* removal can be
 calculated in advance. What cannot be predicted is a *large combined* removal, or what fine-tuning will repair.
 Measured on our model's 64 conv2 channels (`lab4_predictability.py`):
@@ -161,6 +197,8 @@ In practice pruning is **estimate with maths → remove a little → measure →
 
 ### Q: What is an accelerator? I hear the word a lot.
 *Asked 12 Dec 2026*
+
+![accelerator](faq/figures/accelerator.png)
 
 An **accelerator** is hardware built to do **one kind of computation** much faster and with much less energy than a
 general-purpose CPU. You trade flexibility for efficiency.
@@ -235,6 +273,8 @@ A 4×4 grid does 16 MACs per clock cycle with no instruction fetching. The TPU v
 
 ### Q: What is a MAC? Is it a good metric to measure?
 *Asked 12 Dec 2026*
+
+![MAC](faq/figures/mac.png)
 
 **MAC = multiply-accumulate**: one multiplication added into a running sum.
 
@@ -436,6 +476,8 @@ the iPhone/iPad Pro "LiDAR Scanner" (a small ToF array for AR and autofocus), an
 ### Q: How do we decide the number of neurons and layers? Is accuracy related to it?
 *Asked 12 Dec 2026*
 
+![width and depth](00-foundations/01-3b1b-neural-networks/figures/q1_width_depth.png)
+
 There is no formula. Theory says *one* wide-enough hidden layer can approximate any function (universal approximation),
 and depth makes some functions exponentially cheaper. In practice the size is set by task complexity, the amount of data
 (too many parameters → overfitting), the budget (memory, latency, energy: decisive on an MCU), proven starting
@@ -445,6 +487,8 @@ architectures, and search (grid / random search, NAS). Measured: 1 hidden layer 
 ### Q: What do layers and neurons represent? What does an activation value mean?
 *Asked 12 Dec 2026*
 
+![representations](00-foundations/01-3b1b-neural-networks/figures/q2_representations.png)
+
 A **neuron is a feature detector**: its weights define a pattern, and its **activation (0–1) is how strongly that pattern
 is present in the current input**. A **layer is a new description of the input**: 784 pixel values → 16 feature
 strengths → 10 digit scores. Activations are **computed, never chosen**: they change with every input. What training
@@ -453,12 +497,16 @@ chooses are the weights and biases.
 ### Q: How does one layer affect the next?
 *Asked 12 Dec 2026*
 
+![weighted vote](faq/figures/weighted_vote.png)
+
 Each neuron takes a **weighted vote** of all neurons in the previous layer: $a_j = \sigma(\sum_k w_{jk} a_k + b_j)$.
 A positive weight excites, a negative weight inhibits, and the size is the strength. Features flow forward; during
 training the blame for errors flows backward. Across layers the sensitivities multiply, which is why gradients can vanish.
 
 ### Q: Are weights like radio knobs we tune to find the station?
 *Asked 12 Dec 2026*
+
+![knobs and gradient](faq/figures/knobs_gradient.png)
 
 Yes for **weights and biases** (13,002 knobs); no for **activations**, which are the *sound*, produced by the knobs plus the
 input. The differences: all knobs are tuned together, one setting must work for all 60,000 images, and trying settings
@@ -468,6 +516,8 @@ about one forward plus one backward pass.
 ### Q: How do we choose the weights? Are they random?
 *Asked 12 Dec 2026*
 
+![initialisation](00-foundations/01-3b1b-neural-networks/figures/q5_initialisation.png)
+
 They **start random, at a carefully derived scale**, then training sets them. All-zero start: the neurons stay identical
 forever (symmetry), giving 24.2%. Tiny start: 20.9%. Too large: 89.2%. **Scaled $\mathcal{N}(0, 1/n_{in})$ (Xavier): 93.7%.**
 The scale comes from $\operatorname{Var}(z) = n\operatorname{Var}(w)\,\mathbb{E}[a^2]$, chosen so signals keep the same size in
@@ -475,6 +525,8 @@ every layer ($2/n_{in}$, called He initialisation, for ReLU).
 
 ### Q: Why sigmoid, and why did we move to ReLU? Is it hit and trial?
 *Asked 12 Dec 2026*
+
+![vanishing gradient](00-foundations/01-3b1b-neural-networks/figures/q6_vanishing_gradient.png)
 
 Some nonlinearity is required: without it the layers collapse into one linear map (measured 92.1% ≈ linear 91.8%).
 The sigmoid was chosen for reasons: it is a smooth version of the on/off step (so it is differentiable), it saturates like
@@ -486,6 +538,8 @@ comparison, no $e^x$) and int8-friendly. This was analysed mathematically, then 
 ### Q: Why do we need a bias? Is it the same for every neuron?
 *Asked 12 Dec 2026*
 
+![bias](00-foundations/01-3b1b-neural-networks/figures/q7_bias.png)
+
 The bias is the neuron's **threshold**: it fires when $\sum w a > -b$, so the bias shifts the decision boundary away from
 the origin. A single neuron cannot learn "fire when x > 3" without one. **Every neuron has its own learned bias** (42 in
 the video's network). On MNIST, removing them barely mattered (90.46% vs 90.41%) because other neurons compensate, but
@@ -493,6 +547,15 @@ they cost almost nothing, so they are kept. They are dropped only when BatchNorm
 
 ### Q: Is deep learning just hit and trial?
 *Asked 12 Dec 2026*
+
+```mermaid
+flowchart LR
+    T["THEORY<br/>chain rule, variance,<br/>approximation theorems"] --> H["HYPOTHESIS<br/>e.g. 'sigmoid gradients<br/>vanish in deep nets'"]
+    H --> E["CONTROLLED EXPERIMENT<br/>change ONE thing"]
+    E --> M["MEASURE<br/>accuracy, gradients,<br/>latency"]
+    M -->|explains / confirms| T
+    M -->|surprise: new open question| H
+```
 
 No. It is an **experimental science guided by mathematics**, like embedded engineering (datasheet theory plus bench
 measurement). Backprop, weight-init scaling, the need for nonlinearity and ReLU's advantage are **derived**. Universal
