@@ -173,3 +173,65 @@ A 4×4 grid does 16 MACs per clock cycle with no instruction fetching. The TPU v
 **Learn more**
 - Sze, Chen, Yang, Emer. *Efficient Processing of Deep Neural Networks* (book, 2020), and the tutorial paper of the same name (Proc. IEEE 2017).
 - MIT 6.5930/6.5931 *Hardware Architecture for Deep Learning* (Sze and Emer).
+
+---
+
+### Q: What is a MAC? Is it a good metric to measure?
+*Asked 12 Dec 2026*
+
+**MAC = multiply-accumulate**: one multiplication added into a running sum.
+
+```
+acc = acc + w * x        ← 1 MAC  (= 2 FLOPs: one multiply + one add)
+```
+
+A neuron's output $y = \sum_{j=1}^{n} w_j x_j$ costs $n$ MACs. Almost all neural-network compute is MACs.
+Watch out: some papers say "FLOPs" when they mean MACs, so check whether a number has been multiplied by 2.
+
+**How to count them** (implemented in `01-pruning/code/common.py → count_macs`):
+
+$$
+\text{Conv: } C_{out}\cdot C_{in}\cdot K_h\cdot K_w\cdot H_{out}\cdot W_{out} \qquad\quad
+\text{Linear: } n_{in}\cdot n_{out}
+$$
+
+A conv kernel is reused at every output position, so convs have **few weights but many MACs**. A linear layer uses each
+weight exactly once, so it has **many weights but few MACs**. Our SmallCNN shows this dramatically:
+
+| Layer | MACs | % of MACs | Weights | % of weights | MACs per byte moved |
+|---|---|---|---|---|---|
+| conv1 | 225,792 | 5.3% | 288 | 0.1% | 2.2 |
+| conv2 | 3,612,672 | **85.2%** | 18,432 | 4.4% | **24.2** |
+| fc1 | 401,408 | 9.5% | 401,408 | **95.3%** | 0.2 |
+| fc2 | 1,280 | 0.0% | 1,280 | 0.3% | 0.2 |
+| **Total** | **4,241,152** | | **421,408** | | |
+
+So **pruning fc1 makes the model smaller** (Flash/storage), while **pruning conv2 makes it faster** (compute).
+These are different goals, and "parameters" and "MACs" measure different things.
+
+**Is MAC count a good metric? Useful, but only a proxy.**
+
+Good:
+- Hardware-independent and exact: you can compute it on paper, before building anything.
+- Good for comparing architectures, and a fair proxy for compute on simple hardware (e.g. a Cortex-M MCU with no big caches).
+
+Misleading, because it ignores:
+1. **Memory traffic.** A DRAM read costs ~170× a multiply. fc1 does only **0.2 MACs per byte** it moves (memory-bound), while
+   conv2 does 24 (compute-bound). Equal MACs can take very different time and energy. The **roofline model** uses exactly
+   this ratio ("arithmetic intensity") to tell which limit you hit.
+2. **Parallelism and utilisation.** Depthwise convs (MobileNet) have very few MACs but little data reuse, so they often run
+   far below the hardware's peak. MobileNetV2 has ~14× fewer MACs than ResNet-50 but is nowhere near 14× faster on a GPU.
+3. **Non-MAC operations:** BatchNorm, activations, pooling, data layout changes and framework overhead count as 0 MACs, but cost time.
+4. **Sparsity.** Zeros still count as executed MACs unless the hardware skips them.
+
+Our own labs show the gap ([01-pruning §9](01-pruning/README.md#9-labs-code-and-results)):
+
+| Change | Effect on MACs | Effect on measured CPU latency |
+|---|---|---|
+| 90% unstructured pruning | 90% fewer *useful* MACs | **0% faster** (zeros still multiplied) |
+| 75% channel pruning, batch 64 | MACs down to 9% | latency down to 26% |
+| 75% channel pruning, batch 1 | MACs down to 9% | latency down to only 74% (framework overhead dominates) |
+
+**What to report instead:** MACs **and** parameters **and** peak memory (on an MCU, peak SRAM for activations) **and** the
+latency and energy **measured on the target device**. MCU work such as MCUNet (MIT HAN Lab) optimises MACs together
+with peak SRAM for exactly this reason.
