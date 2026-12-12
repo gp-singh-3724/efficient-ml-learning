@@ -403,11 +403,200 @@ Honest summary: the *recipe* (architecture sizes, many training tricks) is still
 (how and why learning works) are mathematical, and theory is catching up with practice. That gap is where much
 research happens.
 
+## Discussion: my questions after Chapter 2
+
+All experiments: [`code/ch2_questions.py`](code/ch2_questions.py) (~1 min). Numbers are measured.
+
+### Q1. Is minimising the cost the final goal? Local vs global minima, n dimensions, over- and underfitting
+
+**1a. The cost is not the real goal; it is a stand-in.** The real goal is to do well on **images we have never seen**.
+We can only measure the cost on the training images, so we minimise that and *hope* it carries over (more in Q3).
+This is why reaching the lowest possible training cost can even be *bad* (overfitting, 1d).
+
+**1b. Local vs global minimum: we do not need the global minimum, and in big networks it barely matters.**
+
+Three facts, each measured or proved:
+
+*(i) In high dimensions, bad local minima are rare; saddles are common.* At a flat point ($\nabla C = 0$) the curvature in
+each of the $n$ directions is given by the eigenvalues of the Hessian $H = \nabla^2 C$:
+
+$$
+\text{minimum: all } \lambda_i > 0 \qquad \text{maximum: all } \lambda_i < 0 \qquad \text{saddle: mixed signs}
+$$
+
+If each sign were a coin flip, a flat point would be a minimum with probability $2^{-n}$. That is 1 in 4 for $n = 2$, but
+about 1 in $10^{3914}$ for our 13,002 knobs. Most flat points in a big network are **saddles** (Dauphin et al. 2014), and
+a saddle has a downhill direction, so descent can leave it. The noise in *stochastic* gradient descent helps:
+
+![saddle](figures/q2a_saddle.png)
+
+Starting next to the saddle, plain gradient descent needed **149 steps** to escape; with a little noise, **55**.
+
+*(ii) There are many minima, and they are equally good.* We trained the video's network from 8 different random starts:
+
+![many minima](figures/q2b_many_minima.png)
+
+| | Result |
+|---|---|
+| test accuracy across the 8 runs | **93.20% ± 0.24%**: practically identical |
+| final cost | 0.096 ± 0.003 |
+| distance between the 8 weight vectors | **76** (the vectors themselves have length ~55): completely different solutions |
+| cost halfway between solution 1 and 2 | 0.81 (vs 0.10 at each end): separate valleys with a hill between |
+
+One reason: **symmetry**. Swap two hidden neurons (with their weights) and the network computes exactly the same
+function, so every solution has $16! \times 16! \approx 4\times10^{26}$ identical copies. For large networks, theory and
+experiment agree that the local minima SGD finds have cost close to the global one (Choromanska et al. 2015).
+
+*(iii) The global minimum of the **training** cost is often the memorising solution* (see 1d), which is not what we want.
+
+**1c. How gradient descent works in $n$ dimensions.** Exactly as in 2-D, with vectors:
+
+$$
+w \leftarrow w - \eta\,\nabla C(w), \qquad \nabla C = \left(\frac{\partial C}{\partial w_1}, \ldots, \frac{\partial C}{\partial w_n}\right)
+$$
+
+*Why the gradient is the steepest direction (proof).* Moving a tiny step in a unit direction $u$ changes the cost at the
+rate $D_u C = \nabla C \cdot u$. By the Cauchy–Schwarz inequality, $\nabla C \cdot u \le \|\nabla C\|\,\|u\| = \|\nabla C\|$,
+with equality only when $u = \nabla C / \|\nabla C\|$. So $\nabla C$ is the steepest way up, and $-\nabla C$ the steepest way down.
+
+*Why each step lowers the cost.* By Taylor: $C(w - \eta\nabla C) \approx C(w) - \eta\,\|\nabla C\|^2 < C(w)$ for a small enough $\eta$.
+
+*How small is "small enough"?* Near a minimum, the cost looks like a bowl $C \approx \tfrac12\lambda w^2$, where $\lambda$ is the
+curvature. One step gives $w \leftarrow w - \eta\lambda w = (1 - \eta\lambda)\,w$. This shrinks only if $|1 - \eta\lambda| < 1$:
+
+$$
+\boxed{\;0 < \eta < \frac{2}{\lambda_{max}}\;}
+$$
+
+The **steepest** direction sets the speed limit. Measured on the two-knob bowl from P02 (curvatures 2 and 5, so the limit is 0.4):
+
+![learning-rate limit](figures/q2c_lr_limit.png)
+
+η = 0.39 converges and η = 0.41 diverges. When curvatures differ a lot (a long narrow valley), the flat directions crawl
+while the steep ones zig-zag. That is exactly what **momentum** and **Adam** were invented to fix.
+
+**1d. Overfitting and underfitting**
+
+![polynomial](figures/q2d_polynomial.png)
+
+| | Training error | Error on new data | Meaning |
+|---|---|---|---|
+| **Underfitting** (degree 1) | high (0.245) | high (0.242) | model too simple to capture the pattern |
+| **Good fit** (degree 3) | low (0.038) | low (0.042) | learned the pattern |
+| **Overfitting** (degree 9) | lowest (0.018) | **huge (3.56)** | memorised the noise in the training points |
+
+Overfitting in a real network (784-512-512-10, only 1,000 training images):
+
+![overfitting](figures/q2d_overfitting.png)
+
+| | Training cost at end | Test cost: best → end | Best test accuracy |
+|---|---|---|---|
+| no regularisation | 0.00003 | 0.42 (epoch 6) → **0.72** | 89.1% |
+| weight decay | 0.0008 | 0.38 → **0.40** | 90.1% |
+| dropout 50% | 0.0002 | 0.38 (epoch 10) → 0.76 | 90.7% |
+
+The training cost falls to almost zero while the **test cost turns back up**: the network becomes over-confident on what it
+memorised. Accuracy hides this; the cost shows it.
+
+**How each problem is handled:**
+
+| Problem | Symptom | Remedies |
+|---|---|---|
+| **Underfitting** | training *and* test error both high | bigger model, train longer, better features, lower regularisation |
+| **Overfitting** | training error ≪ test error | **more data** (best), data augmentation (shifted/rotated copies), **weight decay** ($C + \lambda\|w\|^2$ keeps weights small and smooth), **dropout** (randomly switch neurons off, so no single neuron can memorise), **early stopping** (stop when the *validation* cost is lowest), smaller model |
+
+The key practice: hold out a **validation set** that is never trained on, and watch it. That is how you notice overfitting.
+
+---
+
+### Q2. What does gradient descent correspond to in the brain? Does the brain minimise a cost?
+
+**The analogy:**
+- *weight* ↔ **synapse strength**
+- *learning* ↔ **synaptic plasticity**: synapses strengthen (LTP) or weaken (LTD) with experience
+
+That part is solid neuroscience. **Whether the brain does gradient descent with backprop is an open question.**
+
+**Why exact backprop is hard for a brain:**
+1. **Weight transport:** backprop sends errors backwards through $W^\top$, the *same* weights used forwards. Real synapses
+   are one-way, and no known pathway copies forward weights into a backward one (Grossberg 1987; Crick 1989).
+2. **Non-local error:** a synapse deep inside would need precise information about the final output error.
+3. **Separate phases:** backprop needs a clean forward pass, then a backward pass.
+
+**What the brain might do instead** (all are forms of reducing an error):
+
+| Idea | What it says |
+|---|---|
+| **Hebbian learning** (Hebb 1949) | "neurons that fire together wire together": a purely *local* rule, no error signal |
+| **Reward prediction error** (Schultz, Dayan & Montague 1997) | dopamine neurons fire in proportion to *(reward received − reward expected)*: a measured error signal that drives learning |
+| **Predictive coding** (Rao & Ballard 1999; Friston) | the brain constantly predicts its inputs and adjusts to **minimise prediction error**: cost minimisation in a broad sense; it can approximate backprop with only local signals (Whittington & Bogacz 2017) |
+| **Feedback alignment** (Lillicrap et al. 2016) | send errors back through **fixed random** connections instead of $W^\top$, and learning still works |
+
+We tested feedback alignment on MNIST (784-64-64-10, 8 epochs):
+
+![feedback alignment](figures/q2e_feedback_alignment.png)
+
+| Training method | Test accuracy |
+|---|---|
+| backprop (errors sent back through $W^\top$) | **97.2%** |
+| **feedback alignment** (errors sent back through *random* fixed weights) | **92.5%** |
+| only the last layer learns (no error reaches the hidden layers) | 62.1% |
+
+Exact weights are **not** required: random feedback wiring gets most of the way, because the forward weights gradually
+*align* themselves with the random feedback. This is one reason neuroscientists take error-driven learning in the brain
+seriously (review: Lillicrap et al., "Backpropagation and the brain", 2020).
+
+**Why we need gradient descent at all (in the artificial network):** something must set 13,002 knobs. Random search is
+hopeless ($10^{13002}$ settings). The gradient tells every knob which way to move at once. It is simply the most efficient
+known way to tune millions of parameters.
+
+**Honest summary:** the brain clearly learns from errors and very likely minimises something like prediction error. It
+almost certainly does *not* run textbook backprop. Artificial neurons are a cartoon of real ones (inspiration, not a
+model). How the brain assigns credit to billions of synapses is one of the big open questions shared by neuroscience and AI.
+
+---
+
+### Q3. Is this cost minimisation what we call "learning"?
+
+**Almost. Learning = minimising the cost (optimisation) *and* doing well on new data (generalisation).**
+
+A classic definition (Tom Mitchell, 1997): *a program learns from experience E with respect to task T and performance
+measure P if its performance on T, measured by P, improves with E.* The performance that counts is on **future** inputs.
+
+Formally, what we *want* to minimise is the expected cost over all possible images (the **true risk**). What we *can*
+minimise is the average over our $N$ training images (the **empirical risk**):
+
+$$
+R(w) = \mathbb{E}_{(x,y)\sim\text{world}}\big[\,\ell(f_w(x), y)\,\big]
+\qquad\qquad
+\hat R(w) = \frac{1}{N}\sum_{i=1}^{N} \ell(f_w(x_i), y_i)
+$$
+
+Training minimises $\hat R$ (**empirical risk minimisation**). Learning has succeeded when $R$ is small too. The difference
+$R - \hat R$ is the **generalisation gap**.
+
+```mermaid
+flowchart LR
+    D["training data<br/>(a sample of the world)"] --> O["OPTIMISATION<br/>gradient descent makes<br/>training cost small"]
+    O --> G{"GENERALISATION<br/>small cost on NEW data too?"}
+    G -- yes --> L["LEARNING ✓<br/>found the real pattern"]
+    G -- no --> M["MEMORISING ✗<br/>overfitting"]
+```
+
+Our own experiments show the two can split apart:
+- **Random labels** (Chapter 2 experiment D): the training cost was driven to almost zero (97% training accuracy), but test
+  accuracy was 10.6%. **Minimisation without learning.**
+- **Overfitting** (Q1d above): the training cost kept falling while the test cost *rose* (0.42 → 0.72).
+
+So 3Blue1Brown's "learning = minimising a cost function" is the right **mechanism**. Learning in the full sense also
+needs good data, a model with the right built-in assumptions (for example, convolutions for images), and regularisation,
+checked on data the model never saw.
+
 ---
 
 ## My notes (written after we discuss each chapter)
 - Chapter 1: discussed (8 questions, see the section above)
-- Chapter 2: *pending*
+- Chapter 2: discussed (3 questions, see the section above)
 - Chapter 3: *pending*
 - Chapter 4: *pending*
 

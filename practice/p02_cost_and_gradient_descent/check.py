@@ -55,7 +55,7 @@ def t_descent():
     import matplotlib.pyplot as plt
     a, b = np.meshgrid(np.linspace(-3, 3, 200), np.linspace(-3, 3, 200))
     fig, ax = plt.subplots(1, 2, figsize=(11, 4.4))
-    for axx, p, t in [(ax[0], path, "lr = 0.1: smooth descent"), (ax[1], big, "lr = 0.45: overshoots and zig-zags")]:
+    for axx, p, t in [(ax[0], path, "lr = 0.1: smooth descent"), (ax[1], big, "lr = 0.45 > 2/5: zig-zags and DIVERGES")]:
         axx.contourf(a, b, (a - 1) ** 2 + 2.5 * (b + 0.5) ** 2, levels=30, cmap="viridis")
         axx.plot(p[:, 0], p[:, 1], "w.-"); axx.plot(1, -0.5, "r*", ms=14); axx.set_title(t)
         axx.set_xlim(-3, 3); axx.set_ylim(-3, 3); axx.set_xlabel("w1"); axx.set_ylabel("w2")
