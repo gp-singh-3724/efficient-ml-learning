@@ -5,6 +5,7 @@
 > memory, compute and energy, which is what makes a model fit on an edge device.
 
 **Contents**
+0. [Background: channels, filters, kernels](#0-background-channels-filters-kernels)
 1. [Intuition](#1-intuition)
 2. [The mathematical problem](#2-the-mathematical-problem)
 3. [The pipeline: train → prune → fine-tune](#3-the-pipeline-train--prune--fine-tune)
@@ -13,10 +14,54 @@
 6. [How much to prune per layer](#6-how-much-to-prune-per-layer)
 7. [Structured pruning and layer dependencies](#7-structured-pruning-and-layer-dependencies)
 8. [The Lottery Ticket Hypothesis](#8-the-lottery-ticket-hypothesis)
+8b. [Is pruning just trial and error?](#8b-is-pruning-just-trial-and-error)
 9. [Labs: code and results](#9-labs-code-and-results)
 10. [Link to my research: on-device learning](#10-link-to-my-research-on-device-learning)
 11. [Questions to test myself](#11-questions-to-test-myself)
 12. [References](#12-references)
+
+---
+
+## 0. Background: channels, filters, kernels
+
+A conv layer works on a **stack of 2-D maps**. Each map in the stack is a **channel**:
+- an RGB photo has 3 input channels (Red, Green, Blue); our grayscale Fashion-MNIST has 1
+- every conv layer *outputs* a new stack, one channel (a "feature map") per filter
+
+![conv anatomy](figures/concept_conv_anatomy.png)
+
+| Word | What it is | In our `conv2` |
+|---|---|---|
+| **Channel** | one 2-D map in a stack (input or output) | input: 32 channels of 14×14; output: 64 channels of 14×14 |
+| **Kernel** | one small 2-D grid of weights (3×3) that looks at **one** input channel | 32 × 64 = 2,048 kernels |
+| **Filter** | the set of $C_{in}$ kernels that together produce **one** output channel | 64 filters, each `[32, 3, 3]` |
+| **Weight tensor** | all filters stacked: `[C_out, C_in, K, K]` | `[64, 32, 3, 3]` = 18,432 weights |
+
+How **one output pixel** of output channel $o$ at position $(i, j)$ is computed:
+
+$$
+y_{o}(i,j) = b_o + \sum_{c=1}^{C_{in}} \;\sum_{u=-1}^{1}\sum_{v=-1}^{1} W_{o,c,u,v}\; x_c(i+u,\, j+v)
+$$
+
+Kernel $W_{o,c}$ looks at input channel $c$. Filter $o$ sums the results of all its kernels into one number per
+position. Sliding over every position gives the whole output channel $y_o$.
+
+**Real kernels and channels from our trained model** (`lab0_see_channels.py`). Because the input has 1 channel,
+each conv1 filter is a single 3×3 kernel, and each produces one channel. Some detect edges, some the background,
+some the sole of the shoe:
+
+![real kernels and channels](figures/lab0_conv1_kernels_and_maps.png)
+
+**What each pruning granularity deletes**, in these terms:
+
+![what pruning removes](figures/concept_what_pruning_removes.png)
+
+Removing a filter of layer $k$ removes output channel $c$, so **every** filter of layer $k{+}1$ loses its kernel
+for channel $c$. That is why channel pruning shrinks *two* weight tensors and gives real speed-ups (§4.2, §7).
+
+The conv2 channels whose filters have the largest and smallest norms, for the same image:
+
+![strong vs weak channels](figures/lab0_strong_vs_weak_channels.png)
 
 ---
 
@@ -284,7 +329,7 @@ huge activations ("outliers"), so this matters a lot. Wanda prunes LLMs in one s
 ### 5.7 Channel criteria summary
 | Criterion | Score for channel $c$ | Needs data? |
 |---|---|---|
-| L1 / L2 norm | $\|W_c\|_1$, $\|W_c\|_2$ | no |
+| L1 / L2 norm | $\|W_c\|_1$, $\|W_c\|_2$ (meaningless if BatchNorm follows: §8b) | no |
 | BN gamma | $|\gamma_c|$ | no (but best with L1 training) |
 | APoZ | % of zero activations after ReLU | yes |
 | Taylor | $\left|\sum_{i\in c} g_i w_i\right|$ | yes (gradients) |
@@ -360,6 +405,85 @@ early in training ($\theta_k$, small $k$) rather than $\theta_0$ (Frankle et al.
 
 ---
 
+## 8b. Is pruning just trial and error?
+
+Short answer: **the algorithms are fully deterministic, and the damage of a *small* change is predictable,
+often almost exactly. What we cannot do is predict the effect of a *large* combined removal, or what fine-tuning
+will repair.** So in practice it is *estimate → remove → measure*, the same loop as tuning embedded firmware.
+
+`lab4_predictability.py` tests this on the 64 output channels of conv2 (loss measured on 2,000 images).
+
+### Part A: remove one channel. Can we predict the damage?
+
+![predicted vs actual](figures/lab4_predicted_vs_actual.png)
+
+| Predictor (computed *before* removing anything) | Rank correlation with actual damage |
+|---|---|
+| L2 norm of the filter | **−0.10** (useless here, see below) |
+| BN \|γ\| | +0.16 |
+| 1st-order Taylor $g^\top\delta$ | +0.89 |
+| 2nd-order Taylor $g^\top\delta + \tfrac12\delta^\top H\delta$ (exact Hessian) | **+0.998** (mean error 0.00007) |
+
+- For **one** channel, the second-order formula from §5 predicts the real loss change almost perfectly. Nothing
+  random: it is calculus.
+- **12 of the 64 channels *reduce* the loss when removed** (they were slightly harmful). A magnitude score can
+  never say that, because it is always ≥ 0; the gradient term can.
+- **Why the filter norm fails here:** conv2 is followed by BatchNorm, which divides by the channel's standard
+  deviation. Scaling a filter by 10 gives *exactly* the same output after BN, so $\|W_c\|$ carries **no**
+  information about importance. Lesson: a criterion is only meaningful if it is consistent with the architecture.
+
+### Part B: remove many channels. Does damage add up?
+
+![interactions](figures/lab4_interactions.png)
+
+| Channels removed together | Actual ΔL | Sum of one-at-a-time ΔL | 2nd-order with cross terms | Accuracy |
+|---|---|---|---|---|
+| 1 | −0.0020 | −0.0020 | −0.0020 | 94.15% |
+| 8 | +0.0041 | −0.0099 | 0.0000 | 94.35% |
+| 16 | +0.0578 | −0.0103 | +0.0263 | 93.65% |
+| 32 | +0.2711 | +0.0070 | +0.0663 | 87.70% |
+| 56 | +1.2813 | +0.0852 | +0.1347 | 51.35% |
+
+Three reasons prediction breaks down for big removals:
+1. **Interactions.** Two channels can be redundant copies: remove either alone and nothing happens, remove both and
+   the feature is gone. The sum of individual damages misses this. Mathematically these are the off-diagonal
+   Hessian terms $H_{ij}$, and the "with cross terms" curve is better precisely because it includes them.
+2. **Taylor is local.** It approximates the loss by a quadratic bowl around the trained weights. Removing 32
+   channels is a big jump, far outside where the bowl is accurate (the loss surface is non-convex).
+3. **Combinatorics.** Even if every single prediction were exact, the best *set* to remove is a search over
+   $2^{64} \approx 1.8\times10^{19}$ subsets for this one small layer. Hence greedy or iterative methods: remove a
+   little, re-measure, repeat (§3).
+
+### Part C: but one layer on its own *is* exactly predictable
+
+If you judge a **linear layer** by its own output instead of the final loss, the damage is a closed-form quadratic.
+For $Z = WH$ and a weight change $\delta_i$ in row $i$:
+
+$$
+\|\Delta Z\|^2 = \sum_i \delta_i^\top \,(H H^\top)\, \delta_i
+$$
+
+Lab 4 prunes a random 50% of fc2 and gets predicted $160485.647$ vs measured $160485.672$ (relative difference
+$1.6\times10^{-7}$, just float rounding). **This is the trick behind OBS-style methods for LLMs (SparseGPT):** solve
+pruning exactly *per layer*, where the maths is exact, and accept a small error in how layers combine.
+
+### And then fine-tuning changes the answer again
+After pruning, fine-tuning lets the remaining weights take over the removed ones' job (Lab 2: L2, γ and *random*
+channel choice all ended within 0.4% after one epoch). Which specific neuron "matters" is not even unique: train the
+same network with another random seed and the same feature appears in a different channel (networks are symmetric
+under permuting their channels). What is reliable is **how much** capacity a layer needs, not **which** neuron.
+
+| Question | Can we know it beforehand? |
+|---|---|
+| Damage of removing one weight / channel | **Yes**: 2nd-order Taylor, almost exact (Lab 4A) |
+| Damage to one layer's output | **Yes, exactly**: quadratic form (Lab 4C) |
+| Damage of removing many at once | Only roughly: interactions + non-locality (Lab 4B) |
+| The best subset to remove | No: combinatorial, solved greedily / iteratively |
+| Accuracy after fine-tuning | No: must be measured |
+| Latency on the real device | No: must be measured (Lab 2, batch 1 vs 64) |
+
+---
+
 ## 9. Labs: code and results
 
 All code is in [`code/`](code/). Setup (once, from the repo root):
@@ -368,9 +492,11 @@ All code is in [`code/`](code/). Setup (once, from the repo root):
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
 cd 01-pruning/code
 ../../.venv/bin/python make_concept_figures.py   # diagrams, no training
+../../.venv/bin/python lab0_see_channels.py      # real kernels and channels of the trained model
 ../../.venv/bin/python lab1_unstructured.py      # ~3 min on an M-series Mac (downloads Fashion-MNIST once)
 ../../.venv/bin/python lab2_structured.py        # ~2 min
 ../../.venv/bin/python lab3_nm_and_storage.py    # ~1 min
+../../.venv/bin/python lab4_predictability.py    # ~30 s: predicted vs actual damage, exact Hessian
 ```
 
 **Model:** `SmallCNN` on Fashion-MNIST: conv(32) → conv(64) → fc(128) → fc(10), with **421,408 weights**,
@@ -468,7 +594,10 @@ My main interest is **learning on the microcontroller** itself. Pruning ideas sh
 7. Lab 2: the pruning criterion mattered before fine-tuning but hardly after. What does that suggest?
 8. What exactly is reset in the Lottery Ticket experiment, and why does random re-initialisation fail?
 9. Why does Wanda multiply by $\|X_j\|$? When would plain magnitude pruning go badly wrong?
-10. Your target is an STM32 with 256 KB SRAM. Which granularity would you choose, and what would you measure?
+10. Draw a conv layer with $C_{in}=3$, $C_{out}=4$, $K=3$. How many kernels, filters and weights does it have? What disappears when you prune output channel 2? (§0)
+11. Why is a conv filter's L2 norm useless as an importance score when BatchNorm comes right after it? (§8b)
+12. Removing one channel is predictable to 0.998 rank correlation, yet removing 32 is not. Give the three reasons. (§8b)
+13. Your target is an STM32 with 256 KB SRAM. Which granularity would you choose, and what would you measure?
 
 **Exercises (code):**
 - [ ] Change `magnitude_masks(..., scope="layerwise")` in Lab 1 and compare it with global at 90%.
