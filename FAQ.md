@@ -52,6 +52,37 @@ There is no single playlist that is best at both intuition and mathematics, so c
 **Suggested pace** at ~6 h/week: 3Blue1Brown (1 week) → Karpathy (6–8 weeks), reading Prince chapters 1–7 and 18.065
 alongside → CS231n.
 
+
+### Q: What about MIT 6.191? (and 6.S191?)
+*Asked 12 Dec 2026*
+
+The two numbers look alike but are completely different courses.
+
+**MIT 6.S191: *Introduction to Deep Learning*** ([introtodeeplearning.com](https://introtodeeplearning.com), with lecture videos on its YouTube channel)
+- A fast, broad **bootcamp**: about 10 lectures plus coding labs. It covers foundations, sequence models and transformers, CNNs,
+  generative models, reinforcement learning, and guest talks. It is refreshed every year (2025 edition: March–May).
+- **Good for:** a quick map of the whole field and hands-on labs.
+- **Not good for:** mathematics. It shows the equations but does not derive them.
+- **Where it fits:** watch it *before* Karpathy as a 1–2 week overview, or skip it. It does **not** replace Karpathy +
+  Prince + Strang for the maths.
+
+**MIT 6.191 (formerly 6.004): *Computation Structures*** ([6191.mit.edu](https://6191.mit.edu) · free videos of the
+2017 version on [MIT OCW](https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/))
+- **Not deep learning: computer architecture from the bottom up.** It starts at transistors, then logic gates,
+  combinational and sequential circuits, finite-state machines, RISC-V assembly, a processor you design yourself,
+  pipelining, caches, virtual memory and the OS.
+- **Very relevant for the hardware side of efficient ML.** It is the foundation for understanding
+  [accelerators](#q-what-is-an-accelerator-i-hear-the-word-a-lot), the
+  [memory hierarchy and roofline](#q-explain-the-roofline-model-with-a-diagram), and why data movement costs more than compute.
+- **Where it fits:** the first step of a hardware track: 6.191 → MIT 6.5930 *Hardware Architecture for Deep
+  Learning* (Sze & Emer) → MIT 6.5940 EfficientML.ai.
+
+| | 6.S191 | 6.191 |
+|---|---|---|
+| Topic | deep learning (software) | computer architecture (hardware) |
+| Depth of maths | light | digital logic, not calculus |
+| Use it for | an overview of DL | understanding chips, accelerators, memory |
+
 ---
 
 ## Pruning
