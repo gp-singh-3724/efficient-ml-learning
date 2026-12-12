@@ -3,3 +3,8 @@ data/
 __pycache__/
 *.pt
 .DS_Store
+practice/**/my_network.npz
+practice/**/my_descent.png
+practice/**/model_weights.h
+practice/**/test_data.h
+practice/**/nn_test

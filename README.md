@@ -5,7 +5,8 @@ so they can run (and learn) on microcontrollers and edge devices.
 
 Each topic is discussed in depth first, then written up here in my own words.
 
-**[FAQ](FAQ.md)**: every question I asked while learning, with answers.
+**[FAQ](FAQ.md)**: every question I asked while learning, with answers and a diagram for each.  
+**[Practice](practice/README.md)**: exercises where I write the code myself, each with an automatic checker.
 
 ## Roadmap
 
