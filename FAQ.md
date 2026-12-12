@@ -26,6 +26,32 @@ for this whole repo. Quantization is lectures 5 and 6; pruning is lectures 3 and
 
 Note: **quantization** (storing weights in fewer bits, e.g. int8) is different from **quantum computing**.
 
+
+### Q: Which playlist is good for deep learning, including the mathematics?
+*Asked 12 Dec 2026*
+
+There is no single playlist that is best at both intuition and mathematics, so combine them in this order:
+**see it → build it → prove it → apply it.**
+
+| Step | Resource | Why | Length |
+|---|---|---|---|
+| 1. See it | **3Blue1Brown, "Neural networks"**: [playlist](https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi) | Visual intuition for neurons, gradient descent and backprop. Chapter 4 is the **backpropagation calculus**. | ~3 h |
+| 2. Build it | **Andrej Karpathy, "Neural Networks: Zero to Hero"**: [playlist](https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ) · [code](https://github.com/karpathy/nn-zero-to-hero) | Builds an autograd engine (micrograd) from scratch, then up to a GPT. You derive every gradient by hand in code. **The single best course here.** | ~15 h |
+| 3. Prove it (book) | **Simon Prince, *Understanding Deep Learning*** (MIT Press 2023, free): [udlbook.com](https://udlbook.github.io/udlbook/) | The clearest *mathematical* DL textbook: loss functions from maximum likelihood, backprop with matrices, initialisation, why deep networks generalise. Has Python notebooks. | per chapter |
+| 3. Prove it (maths base) | **MIT 18.065, Gilbert Strang, *Matrix Methods in Data Analysis, Signal Processing, and Machine Learning***: [playlist](https://www.youtube.com/playlist?list=PLUl4u3cNGP63oMNUHXqIUcrkS2PivhN3k) | Linear algebra *for* ML: SVD, low-rank approximation (a compression method!), gradient descent, SGD, backprop and CNN lectures. | 34 lectures |
+| 3. Reference | **Deisenroth, Faisal, Ong, *Mathematics for Machine Learning*** (free PDF): [mml-book.com](https://mml-book.com) | Fill gaps: Ch. 2–4 linear algebra, **Ch. 5 vector calculus** (the maths of backprop), Ch. 6 probability, Ch. 7 optimisation. | as needed |
+| 4. Apply it | **Stanford CS231n, *Deep Learning for Computer Vision*** (2025): [playlist](https://www.youtube.com/playlist?list=PLoROMvodv4rOmsNzYBMe0gJY2XS8AQg16) · [course site](https://cs231n.stanford.edu) | CNNs in depth, the models we prune and quantize. Its assignments (backprop through conv and BatchNorm by hand) are excellent maths practice. | ~18 lectures |
+| Then | **MIT 6.5940 EfficientML.ai** (see the first question above) | Making those networks small and fast: pruning, quantization, TinyML. | |
+
+**The core maths to master** (in order):
+1. Linear algebra: matrix multiply as a linear map, rank, eigen-decomposition, SVD.
+2. Multivariable calculus: gradients, the Jacobian, the **chain rule for vectors**. Backprop is the chain rule applied efficiently.
+3. Probability: likelihood. Cross-entropy loss *is* negative log-likelihood.
+4. Optimisation: gradient descent, SGD, momentum, Adam; the Hessian and curvature (used in [pruning §5](01-pruning/README.md#5-criteria-which-weights-to-prune)).
+
+**Suggested pace** at ~6 h/week: 3Blue1Brown (1 week) → Karpathy (6–8 weeks), reading Prince chapters 1–7 and 18.065
+alongside → CS231n.
+
 ---
 
 ## Pruning
