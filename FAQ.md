@@ -235,3 +235,58 @@ Our own labs show the gap ([01-pruning §9](01-pruning/README.md#9-labs-code-and
 **What to report instead:** MACs **and** parameters **and** peak memory (on an MCU, peak SRAM for activations) **and** the
 latency and energy **measured on the target device**. MCU work such as MCUNet (MIT HAN Lab) optimises MACs together
 with peak SRAM for exactly this reason.
+
+---
+
+### Q: Explain the roofline model with a diagram.
+*Asked 12 Dec 2026* · Figure code: [`faq/make_faq_figures.py`](faq/make_faq_figures.py)
+
+The roofline model answers: **"How fast *can* this layer run on this chip, and what is holding it back:
+compute or memory?"** (Williams, Waterman, Patterson, 2009).
+
+Every chip has two limits:
+- **Peak compute** $\pi$: the most MACs per second its arithmetic units can do.
+- **Memory bandwidth** $\beta$: the most bytes per second it can move from memory.
+
+Every layer has one number, its **arithmetic intensity**: how much work it does per byte it moves.
+
+$$
+I = \frac{\text{MACs}}{\text{bytes moved}}
+\qquad\qquad
+\boxed{\;P_{\text{attainable}} = \min\left(\pi,\; \beta \cdot I\right)\;}
+$$
+
+If a layer does $I$ MACs per byte and memory delivers $\beta$ bytes/s, memory can feed at most $\beta I$ MACs/s.
+Whichever limit is lower wins. Plotted on log-log axes this is a sloped line followed by a flat roof:
+
+![roofline](faq/figures/roofline.png)
+
+*(Example device with peak 100 GMAC/s and bandwidth 10 GB/s; illustrative numbers, not a specific chip. The points are
+our SmallCNN layers, fp32, with each tensor moved once.)*
+
+**How to read it**
+- **Ridge point** $I^* = \pi / \beta$ (here 10 MACs/byte): the intensity needed to keep the compute units busy.
+- **Left of the ridge: memory-bound.** The arithmetic units sit idle waiting for data. A faster processor does **not**
+  help; only fewer bytes or more reuse do.
+- **Right of the ridge: compute-bound.** Data arrives fast enough; only fewer MACs or more MAC units help.
+
+**Our layers on it**
+
+| Layer | Intensity (MACs/byte) | Bound | What would help |
+|---|---|---|---|
+| fc1, batch 1, fp32 | 0.25 | memory (2.5% of peak) | fewer bytes: quantization, pruning *with* sparse storage, batching |
+| conv1 | 2.2 | memory | more reuse (bigger tiles, fused layers) |
+| conv2 | 24.2 | compute | fewer MACs: channel pruning |
+| fc1, **batch 64** | 10.5 | at the ridge | each weight is loaded once and used 64 times |
+| fc1, **int8 weights** | 1.0 | memory, but 4× faster | 4× fewer bytes per MAC |
+
+**This explains our earlier results**
+- A fully-connected layer at batch 1 reads each weight for just one MAC. It is always memory-bound, which is why
+  Flash/SRAM bandwidth, not the CPU, limits MCU inference of FC-heavy models.
+- **Batching** moves fc1 from 0.25 to 10.5 MACs/byte, which is why batch 64 behaved so differently from batch 1 in Lab 2.
+- **Quantization** (next chapter) moves points to the right by cutting bytes: fp32 → int8 is 4× more intensity.
+- **Unstructured pruning without sparse support** changes nothing: the zeros are still loaded and multiplied, so the point does not move.
+- **Pruning a compute-bound layer (conv2)** cuts MACs and directly lowers time. Pruning a memory-bound layer only helps if it also cuts the bytes moved.
+
+**Limits of the model:** it is an *upper bound*. Real code sits below the roof (cache misses, poor tiling, framework
+overhead). There are several roofs at once: DRAM, then L2/SRAM, then registers. Each memory level has its own sloped line.
