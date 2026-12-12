@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Neural network basics](#neural-network-basics)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Neural network basics](#neural-network-basics) · [Learning and gradient descent](#learning-and-gradient-descent)
 
 ---
 
@@ -562,3 +562,59 @@ measurement). Backprop, weight-init scaling, the need for nonlinearity and ReLU'
 approximation is **proved**. Architecture size, learning rates and why huge networks generalise are still mostly
 **empirical**, but studied systematically (controlled experiments, hyperparameter search, scaling laws that predicted
 GPT-4's loss from models trained with 10,000× less compute).
+
+---
+
+## Learning and gradient descent
+
+*Questions after 3Blue1Brown Chapter 2. Full answers with derivations and experiment code: [study guide](00-foundations/01-3b1b-neural-networks/README.md#discussion-my-questions-after-chapter-2).*
+
+### Q: Is minimising the cost the final goal? Do we need the global minimum? How does gradient descent work in n dimensions? How are overfitting and underfitting handled?
+*Asked 13 Dec 2026*
+
+![saddle](00-foundations/01-3b1b-neural-networks/figures/q2a_saddle.png)
+
+- **The cost is a stand-in.** The real goal is doing well on *unseen* data. The lowest training cost can even be the worst
+  answer (memorising).
+- **The global minimum is not needed.** In $n$ dimensions a flat point is a minimum only if the cost curves up in *all* $n$
+  directions (probability about $2^{-n}$, i.e. 1 in $10^{3914}$ for 13,002 knobs). Most flat points are **saddles**, which
+  descent can leave; SGD's noise helps (149 → 55 steps to escape in our test). Training the same network from 8 random
+  starts gave 8 *different* weight vectors (far apart, with a hill between them) but **93.20% ± 0.24%**, practically identical.
+- **n dimensions:** the same rule with vectors, $w \leftarrow w - \eta\nabla C$. $-\nabla C$ is the steepest way down (Cauchy–Schwarz).
+  Each step lowers the cost if $\eta < 2/\lambda_{max}$, where $\lambda_{max}$ is the steepest curvature (measured: 0.39
+  converges, 0.41 diverges when the limit is 0.4).
+- **Underfitting** (training and test error both high) → bigger model, train longer. **Overfitting** (training ≪ test
+  error) → more data, augmentation, weight decay, dropout, early stopping on a validation set. Measured: without
+  regularisation the test cost rose 0.42 → 0.72 while the training cost hit 0.00003; with weight decay it stayed at 0.40.
+
+![overfitting](00-foundations/01-3b1b-neural-networks/figures/q2d_polynomial.png)
+
+### Q: What does gradient descent correspond to in the brain? Does the brain minimise a cost?
+*Asked 13 Dec 2026*
+
+![feedback alignment](00-foundations/01-3b1b-neural-networks/figures/q2e_feedback_alignment.png)
+
+Weights correspond to **synapse strengths**, and learning to **synaptic plasticity**. Whether the brain does backprop is
+**an open question**: backprop needs errors sent back through the *same* weights (the "weight transport problem"), a
+non-local error signal and separate forward/backward phases. The brain does show error-driven learning: dopamine signals
+*reward prediction error* (Schultz 1997), and **predictive coding** theories say the brain minimises prediction error.
+Our test of **feedback alignment** (errors sent back through *random* fixed wiring, which is more brain-like) reached
+**92.5%** vs backprop's 97.2%; with no error reaching the hidden layers, only 62.1%. So exact backprop is not required.
+In artificial networks we need gradient descent because nothing else can tune 13,002+ knobs efficiently.
+
+### Q: Is this cost minimisation what we call "learning"?
+*Asked 13 Dec 2026*
+
+```mermaid
+flowchart LR
+    D["training data"] --> O["OPTIMISATION<br/>small training cost"]
+    O --> G{"small cost on NEW data too?"}
+    G -- yes --> L["LEARNING ✓"]
+    G -- no --> M["MEMORISING ✗"]
+```
+
+Almost: **learning = optimisation + generalisation.** Training minimises the average cost on the training set (empirical
+risk $\hat R$). Learning means the cost on *all possible* data (true risk $R$) is also small. Our experiments split the two
+apart: with **random labels** the training cost went to ~0 while test accuracy stayed at 10.6% (minimisation *without*
+learning), and when overfitting, the training cost fell while the test cost rose. Cost minimisation is the *mechanism*;
+learning is confirmed only on data the model never saw.
