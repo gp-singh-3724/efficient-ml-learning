@@ -77,5 +77,62 @@ def roofline():
     print({k: round(v, 2) for k, v in layers.items()}, "fc1 b64", round(fc1_b64, 2), "fc1 int8", round(fc1_int8, 2))
 
 
+def lidar():
+    """(a) time-of-flight: pulse out, echo back, d = c*t/2   (b) a spinning LiDAR scanning a room, top view."""
+    fig, ax = plt.subplots(1, 2, figsize=(14, 5.2), gridspec_kw=dict(width_ratios=[1.15, 1]))
+
+    # (a) pulse timing
+    a = ax[0]
+    t = np.linspace(0, 1000, 4000)                        # ns
+    tof = 667                                              # ns  -> 100 m
+    pulse = lambda t0, amp, w=6: amp * np.exp(-((t - t0) / w) ** 2)
+    a.plot(t, pulse(50, 1.0) + 2.2, color="#C44E52", lw=2)
+    a.plot(t, pulse(50 + tof, 0.35) + np.random.default_rng(1).normal(0, 0.02, t.size), color="#4C72B0", lw=1.5)
+    a.text(60, 3.35, "laser pulse sent  (t = 0)", color="#C44E52", fontsize=9)
+    a.text(560, 0.55, "weak echo received\n(+ noise)", color="#4C72B0", fontsize=9)
+    a.annotate("", (50 + tof, 1.4), (50, 1.4), arrowprops=dict(arrowstyle="<->", lw=1.5))
+    a.text(50 + tof / 2, 1.55, f"time of flight  t = {tof} ns", ha="center", fontsize=10)
+    a.text(50 + tof / 2, 1.05, r"$d = \frac{c \cdot t}{2} = \frac{3\times10^8 \cdot 667\times10^{-9}}{2} \approx 100$ m",
+           ha="center", fontsize=11)
+    a.set_yticks([]); a.set_xlabel("time (ns)"); a.set_ylim(-0.3, 3.7)
+    a.set_title("(a) Time of flight: measure how long light takes to come back\n"
+                "÷2 because light goes there AND back · 1 cm of range = 67 ps of timing", fontsize=10)
+    for sp in ["left", "right", "top"]:
+        a.spines[sp].set_visible(False)
+
+    # (b) 2-D scan of a room
+    b = ax[1]
+    walls = [((-5, -3), (5, -3)), ((5, -3), (5, 4)), ((5, 4), (-5, 4)), ((-5, 4), (-5, -3)),
+             ((1.5, 0.5), (3, 0.5)), ((3, 0.5), (3, 2)), ((3, 2), (1.5, 2)), ((1.5, 2), (1.5, 0.5)),   # box
+             ((-3.5, 1), (-2.5, 1)), ((-2.5, 1), (-2.5, 2.5)), ((-2.5, 2.5), (-3.5, 2.5)), ((-3.5, 2.5), (-3.5, 1))]
+
+    def hit(theta):
+        d = np.array([np.cos(theta), np.sin(theta)]); best = np.inf
+        for (x1, y1), (x2, y2) in walls:
+            e = np.array([x2 - x1, y2 - y1]); m = np.array([[d[0], -e[0]], [d[1], -e[1]]])
+            if abs(np.linalg.det(m)) < 1e-9:
+                continue
+            r, u = np.linalg.solve(m, np.array([x1, y1]))
+            if r > 0 and 0 <= u <= 1:
+                best = min(best, r)
+        return best * d
+
+    for (x1, y1), (x2, y2) in walls:
+        b.plot([x1, x2], [y1, y2], color="#BBBBBB", lw=3, zorder=1)
+    pts = np.array([hit(th) for th in np.linspace(0, 2 * np.pi, 180, endpoint=False)])
+    for p in pts[::6]:
+        b.plot([0, p[0]], [0, p[1]], color="#C44E52", lw=0.5, alpha=0.5, zorder=2)
+    b.scatter(pts[:, 0], pts[:, 1], s=9, color="#4C72B0", zorder=3, label="measured points (point cloud)")
+    b.plot(0, 0, "k^", ms=12, zorder=4); b.text(0.2, -0.5, "spinning\nLiDAR", fontsize=9)
+    b.text(1.6, 2.15, "object", fontsize=8, color="gray"); b.text(-3.5, 2.65, "object", fontsize=8, color="gray")
+    b.text(-4.85, 2.95, "shadow: no points\nbehind the object", fontsize=8, color="#C44E52")
+    b.set_aspect("equal"); b.set_xlim(-5.6, 5.6); b.set_ylim(-3.6, 4.6); b.legend(loc="lower right", fontsize=8)
+    b.set_title("(b) Rotate the beam (here 180 angles, top view)\n"
+                "each angle + distance = one point; real sensors stack many beams → 3-D", fontsize=10)
+    b.set_xticks([]); b.set_yticks([])
+    fig.tight_layout(); fig.savefig(os.path.join(FIG, "lidar.png"), dpi=130); plt.close(fig)
+
+
 if __name__ == "__main__":
     roofline()
+    lidar()

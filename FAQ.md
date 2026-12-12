@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors)
 
 ---
 
@@ -290,3 +290,81 @@ our SmallCNN layers, fp32, with each tensor moved once.)*
 
 **Limits of the model:** it is an *upper bound*. Real code sits below the roof (cache misses, poor tiling, framework
 overhead). There are several roofs at once: DRAM, then L2/SRAM, then registers. Each memory level has its own sloped line.
+
+---
+
+## Sensors
+
+### Q: What is a LiDAR sensor?
+*Asked 12 Dec 2026* · Figure code: [`faq/make_faq_figures.py`](faq/make_faq_figures.py)
+
+**LiDAR = Light Detection And Ranging.** It measures distance with laser light: fire a short laser pulse, time how
+long the echo takes to come back, and turn that time into a distance. Sweep the beam in many directions and you get
+a **3-D point cloud** of the surroundings. It is like radar, but with light instead of radio waves.
+
+![lidar](faq/figures/lidar.png)
+
+**1. Time of flight (ToF), the basic principle**
+
+$$
+d = \frac{c\,t}{2} \qquad (c = 3\times10^8 \text{ m/s};\ \div 2 \text{ because the light goes there and back})
+$$
+
+- An object 100 m away gives an echo after **667 ns**.
+- **1 cm** of range resolution needs about **67 ps** of timing precision. That is why LiDAR needs very fast detectors
+  (APDs, avalanche photodiodes, or SPADs, single-photon avalanche diodes) and precise timing circuits (TDCs, time-to-digital converters).
+
+**2. From distances to a point cloud**
+
+Each measurement is (distance $r$, horizontal angle $\alpha$, vertical angle $\omega$). Converting to x, y, z:
+
+$$
+x = r\cos\omega\cos\alpha,\qquad y = r\cos\omega\sin\alpha,\qquad z = r\sin\omega
+$$
+
+A spinning automotive LiDAR with 64–128 stacked laser beams produces on the order of **a million points per second**.
+Each point is (x, y, z, intensity of the echo).
+
+**3. Main types**
+
+| Type | How the beam is steered | Notes |
+|---|---|---|
+| Mechanical spinning | the whole laser/detector head rotates | 360° view; the classic self-driving "bucket" on the roof |
+| MEMS mirror | a tiny vibrating mirror scans the beam | solid-state-ish, cheaper, limited field of view |
+| Flash | one wide pulse lights the whole scene; a detector array images it | no moving parts; short range (e.g. phones) |
+| FMCW | continuous laser with a frequency sweep instead of pulses | measures distance **and** speed directly (Doppler) |
+
+In FMCW the echo is mixed with the outgoing light. Distance appears as a beat frequency, and motion as a Doppler shift:
+$f_b = \frac{2d}{c}\cdot\frac{B}{T}$ (sweep bandwidth $B$ over time $T$) and $f_D = \frac{2v}{\lambda}$.
+
+**Wavelength:** 905 nm (cheap silicon detectors, but power is limited by eye safety) or 1550 nm (eye-safe at higher
+power, so longer range, but needs costlier InGaAs detectors).
+
+**4. Compared with other sensors**
+
+| | Camera | Radar | LiDAR |
+|---|---|---|---|
+| Measures | colour, texture | distance + speed | precise 3-D shape |
+| Depth accuracy | poor (must be inferred) | ~decimetres | **~centimetres** |
+| Darkness | struggles | fine | fine (it brings its own light) |
+| Fog, rain, dust | poor | **best** | degraded |
+| Cost | lowest | low | highest (falling) |
+
+That is why self-driving cars combine all three (**sensor fusion**).
+
+**5. Where it is used**
+Self-driving cars and robots (obstacle detection, mapping and localisation), drones, surveying and forestry,
+the iPhone/iPad Pro "LiDAR Scanner" (a small ToF array for AR and autofocus), and robot vacuums.
+
+**6. Why it matters for edge AI (the link to this repo)**
+- **Huge data, tight latency.** A million points per second must be processed on the vehicle or robot, in
+  milliseconds, within a power budget: a classic edge-AI problem.
+- **Point clouds are naturally sparse.** Divide space into voxels (3-D pixels) and most of them, often over 90%, are
+  empty. Networks use **sparse convolution**, which computes only where points exist. This is the sparsity idea from
+  [pruning](01-pruning/README.md), now in the *data* instead of the weights, and it again needs hardware that skips
+  zeros ([accelerators](#q-what-is-an-accelerator-i-hear-the-word-a-lot)). MIT HAN Lab's TorchSparse library and
+  PointAcc accelerator are built for this.
+- **Typical networks:** PointNet / PointNet++ (directly on points), voxel-based detectors (VoxelNet, SECOND),
+  PointPillars (turns the cloud into a 2-D "pseudo-image" so ordinary fast 2-D convs can be used).
+- **Try it on a microcontroller:** small ToF sensors such as ST's **VL53L5CX** (8×8 multi-zone ranging over I²C, a
+  few metres of range) are a cheap way to experiment with depth data and TinyML on an MCU.
