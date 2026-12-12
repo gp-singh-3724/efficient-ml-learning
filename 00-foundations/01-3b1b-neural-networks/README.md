@@ -70,6 +70,50 @@ $$
 6. What happens if the learning rate $\eta$ is too large? Too small?
 7. Why is it important that the cost function is *smooth* (and the activations continuous rather than on/off)?
 
+**Also watch for** (the second half of the video):
+- The **gradient vector has 13,002 entries**, one per knob. The *size* of each entry says how much that knob matters right now.
+- **Local minima:** a ball rolling downhill stops in the nearest valley, not necessarily the deepest one.
+- The **analysis**: what the trained network "understands" (pure noise still gets a confident answer).
+- The ending: a network can **memorise random labels** (Zhang et al. 2017).
+
+### Chapter 2 companion experiments (measured)
+Code: [`code/ch2_experiments.py`](code/ch2_experiments.py) (~30 s). Practice: **P02** in [`practice/`](../../practice/README.md).
+
+**A. Rolling downhill.** The start decides the valley; the learning rate decides the walk.
+
+![descent](figures/ch2_a_descent_1d.png)
+
+Starting at w = −3.8 finds the deep valley (C = −0.48). Starting at 3.6 gets stuck in the shallow one (C = 1.23). A start
+on the hilltop (0.3) barely moves, because the slope there is ≈ 0. A learning rate of 1.3 jumps clean over the hill.
+
+**B. The gradient says which knobs matter.** These are the real gradients of our 13,002-knob network at its random start:
+
+![gradient importance](figures/ch2_b_gradient_importance.png)
+
+- **The top 10% of knobs carry 92% of the gradient.** At any moment, a few knobs matter far more than the rest.
+- **121 of 784 pixels get exactly zero gradient.** They are the always-black border, so their weights *never* change.
+  Gradient descent only adjusts knobs that affect the cost. (The same idea shows up in pruning: unused weights are free to remove.)
+
+**C. A slice through the real landscape.** Walking in a straight line from the random weights (α = 0) to the trained
+weights (α = 1), the cost falls from 2.45 to 0.08 and accuracy rises from 10% to 94%:
+
+![landscape slice](figures/ch2_c_landscape_slice.png)
+
+Along this line the valley is smooth with no bumps. The real landscape has 13,002 dimensions; this is a single straight cut through it.
+
+**D. The video's ending: memorising random labels.** Same 10,000 images, labels shuffled at random, a big network (784-512-512-10):
+
+![random labels](figures/ch2_d_random_labels.png)
+
+| Labels | Training accuracy | Epochs to reach 99% | Test accuracy |
+|---|---|---|---|
+| true | 100% | 6 | **96.2%** |
+| random | 97% (peaked above 99%) | 50 | **10.6%** (= guessing) |
+
+The network has enough knobs to **memorise** nonsense, but it takes ~8× longer. With real structure in the data,
+the descent is fast *and* the result generalises. Learning real patterns and memorising noise look the same on training
+accuracy; only **test data** tells them apart.
+
 ---
 
 ## Chapter 3: Backpropagation, intuitively
