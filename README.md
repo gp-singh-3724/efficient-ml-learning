@@ -5,14 +5,15 @@ so they can run (and learn) on microcontrollers and edge devices.
 
 Each topic is discussed in depth first, then written up here in my own words.
 
-**[FAQ](FAQ.md)**: every question I asked while learning, with answers and a diagram for each.  
-**[Practice](practice/README.md)**: exercises where I write the code myself, each with an automatic checker.
+**[FAQ](FAQ.md)**: every efficient-ML question I asked while learning, with answers and a diagram for each.
+
+> Deep-learning fundamentals (3Blue1Brown study guide, write-it-yourself exercises, DL FAQ) live in the sister repo
+> **[deep-learning-foundations](https://github.com/gp-singh-3724/deep-learning-foundations)**.
 
 ## Roadmap
 
 | # | Topic | Status |
 |---|-------|--------|
-| 00 | [Foundations: 3Blue1Brown neural networks](00-foundations/01-3b1b-neural-networks/) | study guide + from-scratch code, watching now |
 | 01 | [Pruning](01-pruning/) | notes + 3 labs written, in discussion |
 | 02 | Quantization | planned |
 | 03 | Knowledge distillation | planned |
