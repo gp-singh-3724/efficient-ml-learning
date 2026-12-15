@@ -585,3 +585,26 @@ harder it is to merge their *weights* (averaging only works while they stay clos
 Different ways are best combined through their **outputs** (ensemble or distillation), similar ways through their
 **weights** (cheap). Finding how much diversity you can have and still merge cheaply is an open question, and on
 edge devices, where the combined model must also be small, it is even more open.
+
+### Q: Parent → children → grandchild, measured: what happens?
+*Asked 15 Dec 2026. Full results: [experiments/README.md](experiments/README.md#e03--parent--children--grandchild)*
+
+```mermaid
+flowchart LR
+    P["parent"] --> C["3 children<br/>94.4% (3 models)"]
+    C --> A["average<br/>74.4%"]
+    C --> AH["average + new heads<br/>90.9%"]
+    C --> D["distillation<br/>93.9% (1 model)"]
+    S["3 strangers (no shared parent)"] --> X["average<br/>18.8%"]
+```
+
+- **The shared parent is essential:** averaging children of one parent keeps 74%; averaging unrelated networks
+  gives 19%.
+- **Averaging loses mostly in the output layers:** re-fitting only those brings it to 91%.
+- **Distillation nearly matches the best possible** (93.9% vs 94.2% for joint training on all labels), in one
+  model, without labels.
+- **Repeating the loop (federated averaging)** climbs 72% → 92% over 5 rounds.
+- **Children compressed differently break averaging** (70%, digits down to 51%; the obvious mask-aware fix gives
+  62%), but distil-then-compress gives one grandchild with 25% of the weights at 4 bits that still scores 94.2%.
+
+![e03](experiments/figures/e03_parent_children_grandchild.png)

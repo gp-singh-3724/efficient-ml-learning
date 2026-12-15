@@ -6,6 +6,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 |---|---|---|---|
 | e01 | Prune → retrain → quantize; then train a new model on the compressed network's quantized features | [`e01_prune_quantize_features.py`](e01_prune_quantize_features.py) | ~25 min |
 | e02 | Three ways for a new model to use (and keep learning from) those features | [`e02_three_ways_to_reuse_features.py`](e02_three_ways_to_reuse_features.py) | ~10 min |
+| e03 | Parent → several children → one grandchild (merging, federated rounds, differently compressed children) | [`e03_parent_children_grandchild.py`](e03_parent_children_grandchild.py) | ~25 min |
 
 ---
 
@@ -184,3 +185,90 @@ data; B = **feature concatenation / side-tuning** (Zhang et al. 2020); C = **fin
 masks kept, it is *sparse* fine-tuning). For edge AI: A gives the smallest deployed model, C the best accuracy,
 and on a microcontroller C is costly to train because it backpropagates through the whole backbone. TinyTL
 (Cai et al. 2020) sits between them: freeze the weights and train only the biases plus small extra modules.
+
+---
+
+## e03 · Parent → children → grandchild
+
+The idea: a parent learns something, passes it to several children; each child keeps learning on its own; then
+all the children pass what they learned to **one grandchild**. ("Divide and conquer the intelligence.")
+
+```mermaid
+flowchart TB
+    P["parent<br/>SmallCNN trained on clothing"] --> CF["child F<br/>clothing"]
+    P --> CM["child M<br/>digits (MNIST)"]
+    P --> CK["child K<br/>Japanese characters (KMNIST)"]
+    CF & CM & CK --> G["grandchild: ONE body for all 3 tasks<br/>(+ a small 10-class head per task)"]
+    G -. "Part 2: grandchild becomes the next parent" .-> P
+```
+
+Each child trains 2 epochs on its own task and keeps its own output layer ("head"); the grandchild must serve all
+three tasks with one shared body. After any weight merge, the BatchNorm statistics are re-measured on unlabelled
+images (otherwise every merge looks much worse than it is).
+
+![e03](figures/e03_parent_children_grandchild.png)
+
+### Part 1: one generation
+
+| Test accuracy (%) | clothing | digits | kana | **mean** |
+|---|---|---|---|---|
+| parent frozen + new heads | 91.58 | 87.15 | 62.42 | 80.38 |
+| the 3 children (3 separate models) | 91.12 | 98.75 | 93.20 | **94.36** |
+| grandchild: **average** the children (= 1 round of FedAvg) | 87.39 | 70.13 | 65.71 | 74.41 |
+| grandchild: average + re-fit only the heads | 90.81 | 97.26 | 84.61 | 90.89 |
+| grandchild: task arithmetic (best λ = 0.5) | 81.23 | 82.75 | 73.49 | 79.16 |
+| grandchild: **distillation** (copy the children's outputs, no labels) | 91.00 | 98.56 | 91.98 | **93.85** |
+| joint training on all labels in one place (upper bound) | 91.59 | 98.35 | 92.55 | 94.16 |
+| average of 3 children that did **not** share a parent | 13.26 | 24.11 | 19.06 | **18.81** |
+
+**Findings:**
+1. **The shared parent is what makes merging possible.** Averaging three children of one parent keeps 74%;
+   averaging three equally good networks trained from different random starts gives **19%**, close to guessing.
+   Children of one parent stay in the same "valley" of the loss, so the point between them is still good
+   (linear mode connectivity, Frankle et al. 2020).
+2. **Most of the averaging loss is in the heads, not the knowledge.** Re-fitting only the small output layers on
+   the averaged body brings it from 74% to 91%: the averaged body still holds most of what the children learned,
+   but each child's head was tuned to that child's body.
+3. **Distillation ≈ the best possible.** Copying the children's outputs (no labels) reaches 93.85%, next to joint
+   training on all the labels (94.16%) and the three separate children (94.36%), in one model a third of the
+   size. The price: it needs the children's (unlabelled) images in one place, and a training run.
+4. **Children learn different amounts from each other's tasks.** The kana child's body, with a re-fitted head,
+   still reads digits at 94.7%; the digits child's body reads kana at only 67.9%. Harder tasks teach more general
+   features.
+
+### Part 2: repeat the loop (grandchild → next parent), 1 epoch per child per round
+
+| Round | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| grandchild mean | 72.32 | 85.99 | 88.51 | 90.49 | **91.94** |
+| children before merging | 93.18 | 93.82 | 94.20 | 94.58 | 94.77 |
+
+Repeating the loop is **federated averaging**, and it works: each round the children start closer together, so
+the merge loses less (gap 21 points → 3 points). It is still below joint training (94.2%) after 5 rounds: the
+children's data is very different (non-IID), the main pain point in federated learning.
+
+### Part 3: children compressed differently (as for three different devices)
+
+Child F: 50% pruned, 8-bit → 91.81%. Child M: 90% pruned, 4-bit → 98.84%. Child K: 75% pruned, 4-bit → 93.51%.
+
+| Grandchild made by | clothing | digits | kana | mean | weights kept |
+|---|---|---|---|---|---|
+| naive average | 87.23 | 51.26 | 72.64 | 70.38 | 54% |
+| mask-aware average (divide by # children that kept the weight) | 88.94 | 31.29 | 65.69 | 61.97 | 54% |
+| **distillation** from the compressed children | 91.81 | 98.60 | 92.38 | **94.26** | 100% |
+| ... then the grandchild pruned 75% + 4-bit (distil-retrained) | 91.60 | 98.70 | 92.14 | **94.15** | **25%** |
+
+**Findings:**
+1. **Averaging differently compressed children hurts more** (70.4% vs 74.4% uncompressed), and digits, the most
+   heavily pruned child, suffers most (51%): its 90% zeros drag everyone's weights toward zero.
+2. **The "obvious fix" made it worse** (62%): dividing only by the children that kept a weight inflates weights
+   that only one child kept.
+3. **Merging destroys sparsity:** the average keeps 54% of weights (anything *any* child kept), so it is bigger
+   than every child except clothing.
+4. **The masks mostly agree** (88% of the digits child's kept weights were kept by both others): children of one
+   parent keep roughly the same important weights. Differences come mainly from how hard each child was pruned.
+5. **Distil, then compress, works:** one grandchild at 25% of the weights and 4 bits serves all three tasks at
+   94.15%, matching the three separate compressed children (94.72% mean) in a single model.
+
+*Caveats:* one seed; distillation and joint training got about 3.5 epochs' worth of steps per task vs 2 for the
+children; the parent was trained on clothing only, so kana starts far from the parent.
