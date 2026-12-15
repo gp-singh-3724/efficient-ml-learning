@@ -608,3 +608,19 @@ flowchart LR
   62%), but distil-then-compress gives one grandchild with 25% of the weights at 4 bits that still scores 94.2%.
 
 ![e03](experiments/figures/e03_parent_children_grandchild.png)
+
+### Q: Add a "doom-scrolling" child fed junk: does it rot the whole family?
+*Asked 15 Dec 2026. Full results: [experiments/README.md](experiments/README.md#e04--one-doom-scrolling-child)*
+
+```mermaid
+flowchart LR
+    J["digits child fed<br/>random-label junk"] --> A["average:<br/>digits falls 60% → 10%<br/>others: noisy, no clear spread"]
+    J --> D["distillation:<br/>junk stays in its lane<br/>others fixed at 91.7%"]
+    J --> C["distance check:<br/>junk child moved LESS<br/>→ never caught"]
+```
+
+Measured: with 80% random labels the child itself still scored 93.9% (random junk cancels out); distillation kept
+the untouched tasks at 91.7% whatever the junk level; averaging was lossy and noisy but showed no clear spread;
+and a "distrust children that changed a lot" check failed, because the junk child changed the *least*, while the
+healthy child with the hardest task changed the most. Random junk wastes learning time; **systematic** junk
+(consistently wrong lessons) is what poisons, and it is much harder to detect.

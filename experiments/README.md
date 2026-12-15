@@ -7,6 +7,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 | e01 | Prune → retrain → quantize; then train a new model on the compressed network's quantized features | [`e01_prune_quantize_features.py`](e01_prune_quantize_features.py) | ~25 min |
 | e02 | Three ways for a new model to use (and keep learning from) those features | [`e02_three_ways_to_reuse_features.py`](e02_three_ways_to_reuse_features.py) | ~10 min |
 | e03 | Parent → several children → one grandchild (merging, federated rounds, differently compressed children) | [`e03_parent_children_grandchild.py`](e03_parent_children_grandchild.py) | ~25 min |
+| e04 | One "doom-scrolling" child fed junk labels: does it rot the family? | [`e04_doom_scrolling_child.py`](e04_doom_scrolling_child.py) | ~15 min |
 
 ---
 
@@ -272,3 +273,53 @@ Child F: 50% pruned, 8-bit → 91.81%. Child M: 90% pruned, 4-bit → 98.84%. Ch
 
 *Caveats:* one seed; distillation and joint training got about 3.5 epochs' worth of steps per task vs 2 for the
 children; the parent was trained on clothing only, so kana starts far from the parent.
+
+---
+
+## e04 · One "doom-scrolling" child
+
+The e03 family again, but the **digits child is fed junk**: a fraction of its labels is replaced by random ones
+(looks like real data, teaches nothing). Five diets: 0%, 40%, 80%, 100% junk for 2 epochs, and 100% junk for
+6 epochs ("scrolled longer"). Three questions: does the junk spread to the tasks the child never touched
+(clothing, kana)? Which way of combining resists it? Can a simple check catch the junk child before merging?
+The check: flag a child that moved more than 1.5× as far from the parent (‖child − parent‖) as the others.
+
+![e04](figures/e04_doom_scrolling_child.png)
+
+| Junk labels in the digits child | 0% | 40% | 80% | 100% | 100%, 3× longer |
+|---|---|---|---|---|---|
+| the junk child itself, digits (clean test) | 98.93 | 97.59 | **93.88** | 9.28 | 9.80 |
+| ‖child − parent‖ for the digits child (clothing 4.3, kana 7.9) | 6.8 | 5.3 | 3.7 | **2.2** | 2.5 |
+| **average**: untouched tasks (clothing + kana) | 70.28 | 72.52 | 66.01 | 72.05 | 72.77 |
+| **average**: digits | 60.45 | 46.01 | 30.62 | 10.34 | 9.68 |
+| **distillation**: untouched tasks (clothing + kana) | **91.69** | **91.78** | **91.67** | **91.70** | **91.70** |
+| **distillation**: digits | 98.61 | 97.16 | 93.68 | 7.52 | 9.36 |
+| average + distance check | never triggered: identical to average |||||
+
+**Findings (several were not what I expected):**
+1. **Random junk is surprisingly harmless to a single learner.** With 80% of its labels random, the digits child
+   still scores 93.9% on clean data. The random labels point in all directions and cancel out, while the true
+   label stays the most common answer for each kind of image (20% + 8% vs 8% for each wrong one). Only at 100%
+   junk, with no signal left, does it learn nothing (≈10%, guessing).
+2. **Distillation keeps the junk in its own lane.** The untouched tasks stay at 91.7% whatever the digits child
+   ate; the grandchild's digits accuracy simply copies the junk child's (98.6 → 93.7 → 7.5).
+3. **With averaging, junk did not clearly spread either.** Untouched-task accuracy wanders between 66% and 73%
+   with no trend, while its digits accuracy falls steadily (60 → 10%). The wandering is noise: with a clean digits
+   child this run averages to 67.0% overall vs 74.4% in e03, a 7-point swing from one child's random seed alone.
+   Averaging is both lossy *and* noisy.
+4. **The distance check failed, in an instructive way.** A junk-fed child moves **less** from the parent, not
+   more (6.8 → 2.2): random labels give gradients that cancel, so it barely learns anything. The child that
+   moved most was the *healthy* kana child (7.9), because its task was hardest. A rule "distrust children that
+   changed a lot" would have punished the hardest-working learner and trusted the lazy one.
+5. **Scrolling longer changed nothing** (6 epochs vs 2): with no pattern in the labels there is nothing to learn;
+   memorising 55,000 random labels would take far more training.
+
+**The real lesson for the "brain rot" analogy:** *random* junk is mostly wasted time, not poison. What actually
+damages a learner is **systematic** junk: content that consistently teaches the *wrong* thing (always calling a 7
+a 1; engagement bait that consistently rewards outrage). In federated learning that is a targeted poisoning
+attack, and it is far harder to catch because a poisoning child can look just as normal as a healthy one.
+Next experiment: systematic label flips, and defences beyond distance checks (similarity between children's
+updates, robust aggregation such as coordinate-wise median, checking each child on a small trusted test set).
+
+*Caveats:* one seed per diet; averaging is noisy (see finding 3), so only large differences in the averaging rows
+are meaningful.
