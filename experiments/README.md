@@ -5,6 +5,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 | # | Idea | Script | Takes |
 |---|---|---|---|
 | e01 | Prune → retrain → quantize; then train a new model on the compressed network's quantized features | [`e01_prune_quantize_features.py`](e01_prune_quantize_features.py) | ~25 min |
+| e02 | Three ways for a new model to use (and keep learning from) those features | [`e02_three_ways_to_reuse_features.py`](e02_three_ways_to_reuse_features.py) | ~10 min |
 
 ---
 
@@ -112,3 +113,74 @@ A small MLP instead of a linear model: 91.86% (same task, fc1) and **98.74%** (M
 | **split computing** (edge–cloud) | the device runs the first layers and sends *quantized features* instead of the raw input | 64 bytes per image instead of 784: less bandwidth and better privacy |
 | **feature distillation** (FitNets, Romero et al. 2015) | a small student learns to reproduce the teacher's hidden features | builds a small model that copies the big one's representation |
 | **embedding quantization** (product quantization, binary codes) | store features in a few bits for search | vector databases, retrieval |
+
+---
+
+## e02 · Three ways for a new model to use the learned features, and keep learning
+
+The follow-up question to e01: not just a new classifier on frozen features, but a new model that **takes what the
+compressed network learned and then learns on its own**. Three readings of that idea, compared head to head.
+
+**Teacher:** e01's compressed network (clothing, 90% pruned, 4-bit k-means: 92.15%). Its conv features
+($64\times7\times7$, quantized to 4 bits) are "what it learned". **New task:** MNIST digits, never seen by the teacher,
+with only **L** labelled images. Every deployed model is quantized to 4 bits before testing.
+
+```mermaid
+flowchart TB
+    subgraph A["A · learn to MAKE the features (feature distillation)"]
+      xa["image"] --> sa["tiny CNN (~9k weights)"] --> ha["answer"]
+      sa -. "copy the teacher's 4-bit features<br/>(no labels needed)" .-> ta["teacher (training only)"]
+    end
+    subgraph B["B · features as extra input"]
+      xb["image"] --> sb["tiny CNN: its own features"] --> cb["concatenate"]
+      xb --> tb["frozen teacher: its features"] --> cb --> hb["answer"]
+    end
+    subgraph C["C · start from them, keep training (fine-tuning)"]
+      xc["image"] --> tc["teacher's conv layers<br/>(still pruned, now trainable)"] --> hc["answer"]
+    end
+```
+
+![e02](figures/e02_three_ways.png)
+
+| Deployed model | Size (4-bit) | MACs / image | Needs teacher at run time? |
+|---|---|---|---|
+| tiny CNN from scratch | 4.6 KiB | 0.29 M | no |
+| frozen teacher + linear (e01) | 21.1 KiB | 3.87 M | yes |
+| **A** learns to make the features | **4.6 KiB** | **0.29 M** | **no** |
+| **B** features as extra input | 25.7 KiB | 4.16 M | yes |
+| **C** start from them, keep training | 21.1 KiB | 3.87 M | no (it *is* the tuned teacher) |
+
+Test accuracy on MNIST (mean ± std over 3 seeds; 1 seed at 60k):
+
+| Labelled images | scratch | frozen + linear | A: make features | B: extra input | C: keep training |
+|---|---|---|---|---|---|
+| 100 | 81.90 ± 2.93 | 83.62 ± 1.90 | 83.61 ± 2.78 | 82.94 ± 1.59 | **84.02 ± 1.49** |
+| 1,000 | 95.43 ± 0.07 | 95.70 ± 0.07 | 95.14 ± 0.17 | 95.86 ± 0.12 | **96.23 ± 0.04** |
+| 60,000 | 97.84 | 97.72 | 97.54 | 97.93 | **98.35** |
+
+**Findings (honestly, the differences are small):**
+1. **C, start from the features and keep training them, wins at every label count**, by +0.8 points over scratch
+   at 1,000 labels (well outside the ±0.07 noise) and +0.5 at 60,000. The transferred features are a good
+   *starting point*, and letting them adapt beats freezing them (frozen + linear: 95.70%). This is standard
+   **fine-tuning**, and it is why pretrained backbones are the default.
+2. **A, the tiny model that learns to make the features, matched the teacher with 100 labels** (83.6% vs 81.9%
+   from scratch, though the seeds overlap) **at 1/5 the size and 1/13 the compute, with no teacher at run time.**
+   With more labels it fell slightly *behind* scratch: copying a *clothing* network's features pulls the tiny
+   model toward features that are not ideal for digits. Distillation helps when labels are scarce and the
+   teacher is relevant.
+3. **B, adding the teacher's features as extra input, gives a small gain** (+0.4 at 1,000 labels), but you deploy
+   both models, the most expensive option for the least gain.
+4. **Transfer matters most when labels are scarce.** With 100 labels every reuse method beats scratch by about
+   1–2 points; with 60,000, scratch catches up because the data alone is enough.
+5. **The teacher was trained on a different task**, which limits every method. With a teacher trained on digits
+   (or a large, general one), A's distillation would be expected to do much better.
+
+*Caveats:* every model gets the same 1,500 steps of 64 images, about 1.6 passes over the 60k set, so the 60k
+numbers are under-trained (e01's linear probe, trained 15 epochs, reached 98.33%). 100-label results vary
+±2–3 points between seeds.
+
+**Names in the literature:** A = **feature / hint distillation** (FitNets, Romero et al. 2015) with unlabelled
+data; B = **feature concatenation / side-tuning** (Zhang et al. 2020); C = **fine-tuning** (with the pruning
+masks kept, it is *sparse* fine-tuning). For edge AI: A gives the smallest deployed model, C the best accuracy,
+and on a microcontroller C is costly to train because it backpropagates through the whole backbone. TinyTL
+(Cai et al. 2020) sits between them: freeze the weights and train only the biases plus small extra modules.

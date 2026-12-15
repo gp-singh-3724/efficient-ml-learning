@@ -436,3 +436,28 @@ Measured (backbone: 90% pruned, 4-bit network trained on clothing images):
 This idea is **transfer learning / linear probing**. In edge AI it becomes **on-device training** (TinyTL: freeze the
 quantized backbone and train only a small head, so no activations need storing), **split computing** (send
 quantized features instead of images), and **feature distillation**.
+
+### Q: I meant transfer learning where the new model takes the learned features as new features and then keeps learning itself. How do the options compare?
+*Asked 15 Dec 2026. Full results: [experiments/README.md](experiments/README.md#e02--three-ways-for-a-new-model-to-use-the-learned-features-and-keep-learning)*
+
+```mermaid
+flowchart LR
+    T["compressed teacher<br/>(clothing)"] --> A["A · tiny model learns to<br/>MAKE the features (distillation)"]
+    T --> B["B · features as EXTRA input<br/>next to its own"]
+    T --> C["C · START from them,<br/>keep training (fine-tune)"]
+    A --> RA["4.6 KiB, no teacher<br/>wins only with very few labels"]
+    B --> RB["25.7 KiB, needs both<br/>small gain"]
+    C --> RC["21.1 KiB<br/>best everywhere: 96.23% @ 1k labels"]
+```
+
+Tested on digits, a task the clothing teacher never saw, with 100, 1,000 or 60,000 labels (all 4-bit):
+- **C, fine-tuning** (start from the teacher's layers and keep training them), was best at every label count:
+  96.23% vs 95.43% from scratch at 1,000 labels.
+- **A, distillation**, gave a tiny model (1/5 the size, 1/13 the compute, no teacher needed) that helped with
+  100 labels but fell slightly behind scratch with more. The teacher's clothing features are not ideal for
+  digits, so copying them limits the student.
+- **B, extra input**, gave only a small gain for the largest deployed cost.
+
+Overall: transfer helps most when labels are scarce, and features should be allowed to keep learning, not frozen.
+
+![three ways](experiments/figures/e02_three_ways.png)
