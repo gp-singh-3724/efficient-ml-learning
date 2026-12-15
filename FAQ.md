@@ -545,3 +545,43 @@ models may differ in shape.
 **The edge gap** (least explored, and closest to my research interest): children compressed differently for
 different hardware. Their pruning masks don't line up, quantization grids differ, merging destroys sparsity
 (the union of masks is denser), and re-compressing the grandchild adds new error. See experiment e03.
+
+### Q: My motive is "divide and conquer the intelligence": instead of one learner learning everything, several learn (even the same concept) in different ways, because we never know which way will help. Does this exist, and does it work?
+*Asked 15 Dec 2026*
+
+```mermaid
+flowchart LR
+    subgraph W["divide the WORK"]
+      w1["learner 1: part A"] --> wm["combine"]
+      w2["learner 2: part B"] --> wm
+    end
+    subgraph V["divide the WAYS (same concept)"]
+      v1["learner 1: way 1"] --> vm["combine"]
+      v2["learner 2: way 2"] --> vm
+    end
+    wm --> E1["mixture of experts ·<br/>branch-train-merge · federated"]
+    vm --> E2["ensembles · mutual learning ·<br/>ensemble distillation"]
+```
+
+Two different ideas hide in "divide and conquer":
+
+**1. Divide the *work*** (each learner gets a different part): mixture of experts (a router sends each input to the
+right specialist; used inside today's largest LLMs), branch-train-merge (Li et al. 2022: experts trained in
+parallel on different data domains, then combined), federated learning.
+
+**2. Divide the *ways*** (same concept, learned differently), which is the "we never know which way helps" idea.
+It is well supported:
+- **Ensembles:** several networks trained differently make *different mistakes*, so their combined vote beats
+  each one. Even different random seeds are enough.
+- **Why:** the *multi-view* explanation (Allen-Zhu & Li, 2020): a concept has several features that identify it
+  (a car: wheels, windows, shape). Each network latches onto *some* of them; together they cover all of them.
+- **Getting it into ONE model:** distil the ensemble into a single student (Hinton et al. 2015). The student
+  learns all the views and can beat a student trained alone.
+- **Learners teaching each other while learning:** deep mutual learning (Zhang et al. 2018), co-training (Blum &
+  Mitchell 1998: two learners each see a different "view" of the data).
+
+**The central tension:** the more *differently* the children learn, the more they add when combined, but the
+harder it is to merge their *weights* (averaging only works while they stay close to their shared parent).
+Different ways are best combined through their **outputs** (ensemble or distillation), similar ways through their
+**weights** (cheap). Finding how much diversity you can have and still merge cheaply is an open question, and on
+edge devices, where the combined model must also be small, it is even more open.
