@@ -461,3 +461,42 @@ Tested on digits, a task the clothing teacher never saw, with 100, 1,000 or 60,0
 Overall: transfer helps most when labels are scarce, and features should be allowed to keep learning, not frozen.
 
 ![three ways](experiments/figures/e02_three_ways.png)
+
+### Q: What if a parent model transfers its learning to several children, each child keeps learning on its own, and then all the children transfer to one grandchild? Does this lead to something new?
+*Asked 15 Dec 2026*
+
+```mermaid
+flowchart TB
+    P["parent<br/>(general knowledge)"] --> C1["child 1<br/>learns task / data 1"]
+    P --> C2["child 2<br/>learns task / data 2"]
+    P --> C3["child 3<br/>learns task / data 3"]
+    C1 --> G["grandchild"]
+    C2 --> G
+    C3 --> G
+    G -. "repeat: grandchild becomes the next parent" .-> P
+```
+
+**Only if the children see something different.** The grandchild can never know more than the parent plus whatever
+the children learned from their own data. If every child trains on the parent's data, the grandchild gains little
+(born-again networks, Furlanello et al. 2018, report only small gains across generations of the same data).
+The value comes when each child learns a different task, dataset or device's data.
+
+**Two ways to make the grandchild:**
+1. **Merge weights** (average the children, or add up their changes from the parent). This only works *because*
+   the children share a parent: starting from the same weights keeps them in the same "valley", so their average
+   is still a good model. Two independently trained networks usually average into garbage. Names: model soups
+   (Wortsman et al. 2022), task arithmetic (Ilharco et al. 2023), TIES-merging (Yadav et al. 2023).
+2. **Distil**: the grandchild learns to reproduce all the children's outputs or features. Name: multi-teacher
+   distillation / knowledge amalgamation (Shen et al. 2019). It works even if the children have different shapes.
+
+**Repeat the loop and it is federated learning** (FedAvg, McMahan et al. 2017): the server's model is the parent,
+phones are the children training on private data, the average is the grandchild, which becomes the next parent.
+
+**Known problems:** children that drift too far apart *interfere* when merged; a child forgets parts of the parent
+(catastrophic forgetting); and children with very different data (non-IID) pull the merge in conflicting directions.
+
+**Where it gets new for edge AI:** children that are compressed **differently** for different hardware (one 90%
+pruned at 4 bits for a microcontroller, one 50% pruned at 8 bits for a phone). Their pruning masks and quantization
+grids don't line up, so simple averaging breaks. Merging heterogeneous compressed children into one grandchild is an
+active, far-from-solved problem (HeteroFL, Diao et al. 2021, is one starting point), and a plausible PhD-sized
+direction.
