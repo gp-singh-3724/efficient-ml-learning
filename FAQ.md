@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Compression pipelines](#compression-pipelines)
 
 > Deep-learning fundamentals (neural networks, gradient descent, backprop, DL learning resources) have their own FAQ in
 > the sister repo **[deep-learning-foundations](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/FAQ.md)**.
@@ -388,3 +388,51 @@ the iPhone/iPad Pro "LiDAR Scanner" (a small ToF array for AR and autofocus), an
   PointPillars (turns the cloud into a 2-D "pseudo-image" so ordinary fast 2-D convs can be used).
 - **Try it on a microcontroller:** small ToF sensors such as ST's **VL53L5CX** (8×8 multi-zone ranging over I²C, a
   few metres of range) are a cheap way to experiment with depth data and TinyML on an MCU.
+
+---
+
+## Compression pipelines
+
+### Q: What happens if we train a network, prune it, retrain until we reach the target compression, and then quantize?
+*Asked 15 Dec 2026. Full results: [experiments/README.md](experiments/README.md#e01--prune-retrain-quantize-then-reuse-the-quantized-features)*
+
+```mermaid
+flowchart LR
+    T["train<br/>91.19% · 1,646 KiB"] --> P["prune + retrain<br/>50 → 75 → 90%"]
+    P --> Q["quantize<br/>k-means 3-bit"]
+    Q --> R["retrain with quantization<br/>(QAT)"]
+    R --> F["92.04% · 68 KiB<br/>24× smaller"]
+```
+
+It works, and it is essentially **Deep Compression** (Han et al. 2016: 35–49× on AlexNet/VGG). Measured on the
+pruning chapter's CNN: pruning to 90% with retraining kept 92.07%. Quantizing to 8 bits is free and 4 bits nearly so.
+At 2 bits, **k-means weight sharing** (87.1%) beats evenly spaced levels (23.3%) by far, and one epoch of
+**quantization-aware retraining** brings 3-bit to **92.04% at 24× smaller** (quantizing alone gives 8×). Two lessons:
+the compression stalls at ~30× because the **index** saying where the nonzeros are (1 bit per weight = 51 KiB)
+becomes most of the size; and smaller is not faster unless the hardware supports sparse, low-bit arithmetic.
+
+![prune quantize](experiments/figures/e01_prune_quantize_features.png)
+
+### Q: What if we take the compressed network's hidden layers as a matrix of extracted features, quantize them, and train a new model on those features?
+*Asked 15 Dec 2026*
+
+```mermaid
+flowchart LR
+    X["image<br/>784 B"] --> B["compressed backbone<br/>(frozen)"]
+    B --> FM["feature matrix<br/>one row per image"]
+    FM --> QF["quantize features<br/>4 bit → 64 B / image"]
+    QF --> N["NEW small model<br/>(linear or MLP)"]
+```
+
+Measured (backbone: 90% pruned, 4-bit network trained on clothing images):
+- **Features survive heavy quantization:** 4-bit features lose almost nothing, and 64 bytes per image is 12× smaller
+  than the raw image.
+- **On the same task**, the new model matches but cannot beat the original (91.96%): features never hold more
+  information than the input.
+- **On a new task (digits)** the backbone never saw, early *conv* features give **98.3%** with just a linear model,
+  and 97.5% even at 1 bit, vs 92.5% from raw pixels. The late *fc1* features give only 93.2%, because they are
+  specialised for clothing.
+
+This idea is **transfer learning / linear probing**. In edge AI it becomes **on-device training** (TinyTL: freeze the
+quantized backbone and train only a small head, so no activations need storing), **split computing** (send
+quantized features instead of images), and **feature distillation**.

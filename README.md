@@ -5,6 +5,8 @@ so they can run (and learn) on microcontrollers and edge devices.
 
 Each topic is discussed in depth first, then written up here in my own words.
 
+**[Experiments](experiments/README.md)**: my own ideas, tested with measured numbers.
+
 **[FAQ](FAQ.md)**: every efficient-ML question I asked while learning, with answers and a diagram for each.
 
 > Deep-learning fundamentals (3Blue1Brown study guide, write-it-yourself exercises, DL FAQ) live in the sister repo
