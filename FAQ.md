@@ -500,3 +500,48 @@ pruned at 4 bits for a microcontroller, one 50% pruned at 8 bits for a phone). T
 grids don't line up, so simple averaging breaks. Merging heterogeneous compressed children into one grandchild is an
 active, far-from-solved problem (HeteroFL, Diao et al. 2021, is one starting point), and a plausible PhD-sized
 direction.
+
+### Q: Is parent → children → grandchild an area of research? What is the research doing, and what are the pain points?
+*Asked 15 Dec 2026*
+
+```mermaid
+flowchart TB
+    Q["combine what several models learned<br/>into one model"] --> MM["Model merging<br/>(combine weights)"]
+    Q --> FL["Federated learning<br/>(repeat the loop on devices)"]
+    Q --> KD["Multi-teacher distillation<br/>(copy their outputs)"]
+    MM --> P1["interference · needs a shared parent ·<br/>BN/heads mismatch · tuning needs data"]
+    FL --> P2["non-IID data · communication ·<br/>weak/heterogeneous devices · privacy & poisoning"]
+    KD --> P3["needs a transfer dataset · compute ·<br/>student capacity gap"]
+    P1 & P2 & P3 --> E["edge gap: children compressed differently<br/>(masks, bit-widths, architectures)"]
+```
+
+Yes, three active fields:
+
+**1. Model merging** (very active since 2022, driven by LLMs: merged models have topped open leaderboards).
+Why it works: networks fine-tuned from a shared parent stay *linearly mode-connected* (Frankle et al. 2020), so
+their average is still good. Methods: model soups (2022), Fisher merging (2022), task arithmetic (2023),
+TIES-merging (2023, resolves sign conflicts), DARE (2024, drop most of the change first), AdaMerging (2024, learns
+the merge weights), evolutionary merging (Sakana AI, 2024). Without a shared parent: Git Re-Basin (2023, permute
+neurons to align them) and ZipIt! (2024).
+
+**2. Federated learning** (since FedAvg, 2017): the loop repeated on phones or sensors with private data.
+FedProx and SCAFFOLD (2020) fight drift between children; HeteroFL (2021) and FjORD (2021) let weak devices train
+smaller sub-networks; FedDF (2020) merges by distillation instead of averaging.
+
+**3. Multi-teacher distillation / knowledge amalgamation**: the grandchild copies several teachers' outputs, so the
+models may differ in shape.
+
+**Pain points:**
+- **Interference:** the more children (tasks), the further the merge falls below the separate children and below
+  joint training.
+- **Needs a shared parent and the same architecture**; aligning unrelated networks works only partly.
+- **Statistics break:** BatchNorm averages and output heads no longer match the merged body (REPAIR, 2023).
+- **Choosing merge weights needs validation data**, which privacy often forbids.
+- **Federated-specific:** children's data differs (non-IID), sending models costs bandwidth and energy, devices
+  differ in memory and speed, one malicious child can poison the merge, and models can leak private data.
+- **Distillation-specific:** needs a transfer dataset and a lot of compute; a tiny student can't absorb everything.
+- **Theory is thin:** *why* and *when* merging works is still mostly empirical.
+
+**The edge gap** (least explored, and closest to my research interest): children compressed differently for
+different hardware. Their pruning masks don't line up, quantization grids differ, merging destroys sparsity
+(the union of masks is denser), and re-compressing the grandchild adds new error. See experiment e03.
