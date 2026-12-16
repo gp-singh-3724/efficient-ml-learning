@@ -79,6 +79,23 @@ detail helps machines: planes fly without flapping. So each biology-inspired ide
 **What I learned:** combine children through their *answers*, not their *weights*, when they differ; then compress.
 **Next step (the gap):** more seeds, a harder dataset (CIFAR-10), children with different *architectures*, real devices; and a fresh literature search on merging sparse / quantized models (2025–26) to check novelty.
 
+**Brainstorm (16 Dec 2026): candidate directions, predictions still to write**
+- **I3a · layer-wise hybrid:** e03 showed early layers stay similar (they transfer) and most averaging loss sits in
+  the late layers / heads. So *average* the early layers (cheap) and *distil* only the late ones. Can it match full
+  distillation at a fraction of the cost?
+- **I3b · children of different sizes:** each device gets a sub-network that fits it (like HeteroFL); the grandchild
+  must combine children that do not even have the same shape.
+- **I3c · children send only a small "change" (adapter / LoRA):** cheap to send over the network, and changes may
+  merge with less interference than full weights.
+- **I3d · the family as a mixture of experts:** keep the children as experts and let the grandchild learn only a
+  small router that picks which child answers. No merging at all; cost: storing every child.
+- **I3e · no parent server (siblings talk directly):** gossip / decentralised learning between devices.
+- **I3f · many generations:** does knowledge compound, or decay like model collapse?
+- **I3g · grandchild gives back:** one grandchild, delivered in a different compressed version to each device
+  (like Once-for-All networks, Cai et al. 2020).
+- **I3h · data-free distillation:** distillation won in e03 but needed the children's images in one place, which
+  privacy forbids on real devices. Distil from synthetic or public data instead.
+
 ## I4 · Divide the *ways*: several learners learn the same concept differently   🔍 💡
 *Date:* 15 Dec 2026
 **Idea:** Several learners learning the *same* concept in different ways, then combined, learn it better than one learner, because we never know which way helps.
