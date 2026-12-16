@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Compression pipelines](#compression-pipelines)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Compression pipelines](#compression-pipelines) · [Brain and efficiency](#brain-and-efficiency)
 
 > Deep-learning fundamentals (neural networks, gradient descent, backprop, DL learning resources) have their own FAQ in
 > the sister repo **[deep-learning-foundations](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/FAQ.md)**.
@@ -624,3 +624,43 @@ the untouched tasks at 91.7% whatever the junk level; averaging was lossy and no
 and a "distrust children that changed a lot" check failed, because the junk child changed the *least*, while the
 healthy child with the hardest task changed the most. Random junk wastes learning time; **systematic** junk
 (consistently wrong lessons) is what poisons, and it is much harder to detect.
+
+---
+
+## Brain and efficiency
+
+### Q: How does the brain optimise its energy use, and what can efficient AI learn from it?
+*Asked 16 Dec 2026*
+
+```mermaid
+flowchart LR
+    B["brain: ~20 W"] --> S["sparse firing<br/>(few % active)"] --> M1["ReLU sparsity · mixture of experts"]
+    B --> E["spikes only on events"] --> M2["spiking nets · event cameras"]
+    B --> P["send only surprises<br/>(predictive coding)"] --> M3["delta / predictive encoding"]
+    B --> W["short wires, local first"] --> M4["minimise data movement"]
+    B --> R["prune unused synapses"] --> M5["network pruning"]
+    B --> L["low-precision, noisy parts"] --> M6["quantization"]
+    B --> H["practice → automatic habits"] --> M7["distillation · caching"]
+```
+
+The brain runs on about **20 watts** (a dim light bulb) while a single data-centre GPU draws hundreds. It is not
+"faster": it is organised to waste almost nothing.
+
+| How the brain saves energy | Efficient-AI counterpart |
+|---|---|
+| **Sparse firing:** the energy budget allows only a small percentage of cortical neurons to be strongly active at once (Lennie 2003) | ReLU zeros, sparse activations, mixture of experts (only some experts run per input) |
+| **Event-driven:** spikes only when something happens; silence is nearly free | spiking neural networks on neuromorphic chips; event cameras |
+| **Send only the surprise** (predictive coding): expected input is suppressed, prediction errors are passed on | delta encoding, sending only changes, early exit on easy inputs |
+| **Efficient coding** (Barlow 1961): sensory neurons tuned to the statistics of natural input, few spikes per message | compression, low-bit codes |
+| **Wiring economy:** mostly short, local connections; few long ones, insulated with myelin to make them fast and cheap | on chips, *moving* data costs far more energy than computing on it: keep data local (on-chip memory, in-memory computing) |
+| **Synaptic pruning:** childhood brains build an excess of synapses, then remove unused ones ("use it or lose it") | network pruning: train big, then prune |
+| **Low-precision, noisy components**, made reliable by redundancy | quantization to 8, 4 or fewer bits |
+| **Habits:** practised skills move to automatic circuits; experts often show *less* brain activity for the same task | distillation into a small model; caching repeated answers |
+| **Sleep rescales synapses** (synaptic homeostasis hypothesis, Tononi & Cirelli) | weight decay, normalisation |
+| **Energy on demand:** blood flow rises only where neurons are working (what fMRI measures) | dynamic voltage and frequency scaling; waking only the needed hardware |
+
+**Surprising fact:** most of the brain's energy goes to *baseline* activity; a demanding task adds only a few
+percent on top. The savings come from the architecture, not from "trying less".
+
+**Caveat:** brain-versus-chip comparisons are loose; the brain is slow (milliseconds per step) and massively parallel,
+and nobody knows its exact "operations per second".
