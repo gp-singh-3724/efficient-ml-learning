@@ -670,7 +670,7 @@ and nobody knows its exact "operations per second".
 ## Quantum
 
 ### Q: What happens if, in quantization, we represent the weights with qubits instead of bits?
-*Asked 16 Dec 2026. Logged as idea [I7](IDEAS.md#i7--quantize-into-qubits-instead-of-bits---)*
+*Asked 16 Dec 2026. Logged as idea [I7](IDEAS.md)*
 
 ```mermaid
 flowchart TB
