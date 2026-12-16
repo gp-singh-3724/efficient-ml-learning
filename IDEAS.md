@@ -101,6 +101,20 @@ changes over time. Learning questions go in the [FAQ](FAQ.md); tested results go
 **Test / result:** not yet.
 **Next step:** dendrite-branch neurons vs standard, same weight count, on one task and on the e03 three-task family.
 
+## I7 · Quantize into qubits instead of bits   🔍 💡
+*Date:* 16 Dec 2026
+**Idea:** Representing quantized weights with qubits instead of bits stores (or computes) a network far more compactly.
+**Intuition:** a qubit is a continuous superposition, and $n$ qubits hold $2^n$ amplitudes.
+**Prediction (before testing):** *to fill in myself.*
+**What would prove it wrong:** the information can't be loaded or read back any cheaper than with bits.
+**Closest existing work:** Holevo bound (limits readout); amplitude encoding and its catches (Aaronson 2015);
+variational quantum circuits; **quantum-inspired tensor-network compression** (Novikov et al. 2015, CompactifAI 2024).
+**What is different about mine:** not yet. Storing weights in qubits for readout is ruled out by the Holevo bound;
+the open, practical route is quantum *maths* (tensor networks) on classical edge chips. See the [FAQ](FAQ.md#quantum).
+**Test / result:** not yet.
+**Next step:** compress a trained layer with a tensor train (matrix product state) vs the low-rank SVD from the
+recap, same number of parameters; measure accuracy and on-device speed.
+
 ---
 
 ## Threads connecting the ideas
@@ -112,6 +126,7 @@ flowchart LR
     I3 --> I4["I4 diverse learners"]
     I3 --> I5["I5 junk child"]
     I3 --> I6["I6 dendritic neurons"]
+    I1 --> I7["I7 qubits instead of bits"]
 ```
 
 The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**

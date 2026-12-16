@@ -3,7 +3,7 @@
 Questions I asked while learning, with the answers. Grouped by topic, newest at the bottom of each topic.
 Each answer links to the chapter section that covers it in depth.
 
-**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Compression pipelines](#compression-pipelines) · [Brain and efficiency](#brain-and-efficiency)
+**Topics:** [Resources](#resources) · [Pruning](#pruning) · [Hardware](#hardware) · [Sensors](#sensors) · [Compression pipelines](#compression-pipelines) · [Brain and efficiency](#brain-and-efficiency) · [Quantum](#quantum)
 
 > Deep-learning fundamentals (neural networks, gradient descent, backprop, DL learning resources) have their own FAQ in
 > the sister repo **[deep-learning-foundations](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/FAQ.md)**.
@@ -664,3 +664,57 @@ percent on top. The savings come from the architecture, not from "trying less".
 
 **Caveat:** brain-versus-chip comparisons are loose; the brain is slow (milliseconds per step) and massively parallel,
 and nobody knows its exact "operations per second".
+
+---
+
+## Quantum
+
+### Q: What happens if, in quantization, we represent the weights with qubits instead of bits?
+*Asked 16 Dec 2026. Logged as idea [I7](IDEAS.md#i7--quantize-into-qubits-instead-of-bits---)*
+
+```mermaid
+flowchart TB
+    Q["store weights in qubits"] --> A["1 qubit = α|0⟩ + β|1⟩<br/>continuous α, β: 'infinite precision'?"]
+    A --> H["❌ measuring gives 1 bit<br/>(Holevo bound: n qubits → at most n readable bits)"]
+    Q --> AE["n qubits hold 2ⁿ amplitudes<br/>1M weights in 20 qubits?"]
+    AE --> C["❌ loading them costs ~2ⁿ operations<br/>❌ reading them back costs ~2ⁿ measurements<br/>❌ qubits are noisy, need ~mK cooling"]
+    AE --> OK["✅ works only if the WHOLE computation stays quantum<br/>and you read out a little (e.g. the class)"]
+    Q --> TN["✅ borrow the MATHS of many-qubit states,<br/>run on ordinary chips: tensor networks"]
+```
+
+**First, the words:** *quantization* (rounding to a few levels) and *quantum* share a Latin root ("how much"), but are
+different things. The idea here is to store the quantized weights in qubits.
+
+**What a qubit is:** a bit is 0 or 1. A qubit is a *superposition* $\alpha|0\rangle + \beta|1\rangle$ with
+$|\alpha|^2 + |\beta|^2 = 1$: described by continuous numbers (two angles). Measuring it gives 0 with probability
+$|\alpha|^2$ and 1 with probability $|\beta|^2$, and destroys the superposition.
+
+**Hope 1: one qubit holds a continuous number, so infinite precision for free?** No. You can *read out* only one
+bit per measurement. The **Holevo bound** says $n$ qubits can deliver at most $n$ classical bits of information.
+For storing weights you want to read back, qubits are no better than bits.
+
+**Hope 2: $n$ qubits have $2^n$ amplitudes, so a million weights fit in 20 qubits?** (*amplitude encoding*).
+Mathematically yes, practically no:
+- **loading:** preparing an arbitrary state of $2^n$ amplitudes needs on the order of $2^n$ operations, so the
+  saving disappears on the way in;
+- **reading:** recovering the amplitudes needs on the order of $2^n$ repeated measurements, so it disappears on the
+  way out;
+- **hardware:** today's machines have hundreds to about a thousand *noisy* qubits, only a handful of
+  error-corrected ones, and need cooling to near absolute zero: not an edge device.
+
+It pays off only if the **whole network runs as a quantum computation** and you read out just a few bits at the
+end (e.g. the class). Proposed quantum speed-ups for ML mostly have these catches (Aaronson, "Read the fine
+print", *Nature Physics* 2015).
+
+**Where it IS real research:**
+1. **Variational quantum circuits / quantum neural networks:** the "weights" are classical rotation angles of
+   quantum gates, trained like a network. Active, but no clear advantage on practical data yet.
+2. **Quantum-inspired compression (works today, on ordinary chips):** the mathematics invented to describe
+   many-qubit states compactly, **tensor networks** (matrix product states / tensor trains), compresses neural
+   network layers. Tensorizing Neural Networks (Novikov et al. 2015) compressed large layers by orders of
+   magnitude; CompactifAI (2024) applied it to LLMs. It generalises the low-rank SVD from
+   [the linear-algebra recap](https://github.com/gp-singh-3724/deep-learning-foundations/tree/main/00a-linear-algebra-recap).
+3. **Quantizing quantum circuits:** going the other way, rounding gate angles to few bits to make quantum
+   programs cheaper to compile and control.
+
+**For edge AI × quantum, route 2 is the practical bridge:** quantum maths, classical edge hardware.
