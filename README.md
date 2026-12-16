@@ -7,6 +7,8 @@ Each topic is discussed in depth first, then written up here in my own words.
 
 **[Experiments](experiments/README.md)**: my own ideas, tested with measured numbers.
 
+**[Idea log](IDEAS.md)**: my ideas with predictions written before testing, the closest existing work, and what is different.
+
 **[FAQ](FAQ.md)**: every efficient-ML question I asked while learning, with answers and a diagram for each.
 
 > Deep-learning fundamentals (3Blue1Brown study guide, write-it-yourself exercises, DL FAQ) live in the sister repo

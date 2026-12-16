@@ -1,0 +1,117 @@
+# Idea log
+
+My own ideas, written down **before** they are tested, so I can see which intuitions hold up and how my thinking
+changes over time. Learning questions go in the [FAQ](FAQ.md); tested results go in [experiments](experiments/README.md).
+
+**Rules**
+1. State the idea as **one sentence that could turn out false**.
+2. Write my **prediction before** any test. (For I1–I6 the predictions were reconstructed afterwards: marked *after the fact*.)
+3. Find the **closest existing work**, then name **what is different** about mine. The difference is the contribution.
+4. Wrong predictions are kept, not deleted: they are where the learning is.
+
+**Status:** 💡 raw idea · 🔍 mapped to the literature · 🧪 tested · ✅ held up · ❌ prediction wrong · 🎯 possible research gap
+
+---
+
+## Template
+
+```markdown
+## I<n> · <short name>   <status>
+*Date:*
+**Idea (one falsifiable sentence):**
+**Why I think so (intuition):**
+**Prediction (before testing):**
+**What would prove it wrong:**
+**Closest existing work:**
+**What is different about mine:**
+**Test / result:**
+**What I learned:**
+**Next step:**
+```
+
+---
+
+## I1 · Prune, retrain, then quantize   🧪 ✅ 🔍
+*Date:* 15 Dec 2026
+**Idea:** Pruning with retraining, then quantizing, shrinks a network far more than either alone, with no accuracy loss.
+**Intuition:** pruning removes unneeded weights, quantization shortens the remaining ones; the two savings multiply.
+**Prediction (after the fact):** large compression at small loss.
+**What would prove it wrong:** the two steps' errors stacking into a big accuracy drop.
+**Closest existing work:** Deep Compression (Han, Mao & Dally 2016): prune + weight sharing + Huffman coding.
+**What is different about mine:** nothing yet: an independent rediscovery.
+**Test / result:** [e01](experiments/README.md#e01--prune-retrain-quantize-then-reuse-the-quantized-features): 90% pruned + 3-bit + quantization-aware retraining = 92.04% at **24× smaller** (quantizing alone: 8×).
+**What I learned:** retrain after every lossy step; k-means levels beat even levels at 2 bits (87% vs 23%); the stored *positions* of the nonzero weights, not the weights, cap compression at ~30×.
+**Next step:** compress the index too (relative indices / entropy coding), or prune whole channels so no index is needed.
+
+## I2 · Reuse a compressed network's quantized features in a new model   🧪 ✅ 🔍
+*Date:* 15 Dec 2026
+**Idea:** A new model can learn from a compressed network's hidden-layer features, quantized to a few bits, and keep learning on its own.
+**Intuition:** the features are what the network has learned; the new model should not have to relearn them.
+**Prediction (after the fact):** heavily quantized features keep most of their usefulness.
+**What would prove it wrong:** features collapsing under quantization, or giving no gain over raw pixels.
+**Closest existing work:** transfer learning, linear probing, feature distillation (FitNets 2015), split computing, TinyTL (2020).
+**What is different about mine:** nothing yet.
+**Test / result:** [e01](experiments/README.md#e01--prune-retrain-quantize-then-reuse-the-quantized-features), [e02](experiments/README.md#e02--three-ways-for-a-new-model-to-use-the-learned-features-and-keep-learning): 4-bit features lose almost nothing; a clothing network's early features give 98.3% on digits (raw pixels 92.5%); *continuing to train* them beat freezing them and beat distilling into a tiny model.
+**What I learned:** early layers transfer, late layers specialise; features can never hold more than the input; letting features keep learning beats freezing them.
+**Next step:** none planned; superseded by I3.
+
+## I3 · Parent → children → grandchild   🧪 ✅ 🎯
+*Date:* 15 Dec 2026
+**Idea:** A parent passes its learning to several children, each keeps learning on its own, and one grandchild combines them all, without anyone having to learn everything.
+**Intuition:** divide the learning, then combine it: "divide and conquer the intelligence".
+**Prediction (after the fact):** the grandchild gets close to a model trained on everything.
+**What would prove it wrong:** the grandchild clearly worse than training one model on all the data.
+**Closest existing work:** model merging (model soups 2022, task arithmetic 2023, TIES 2023), federated learning (FedAvg 2017, HeteroFL 2021), multi-teacher distillation / knowledge amalgamation (2019).
+**What is different about mine:** children **compressed differently** for different devices (different sparsity and bit-widths), combined into one compressed grandchild.
+**Test / result:** [e03](experiments/README.md#e03--parent--children--grandchild): shared parent essential (average 74% vs 19% without one); distillation 93.9% ≈ joint training 94.2%; differently compressed children break averaging (70%, the obvious mask-aware fix 62%), but **distil, then compress** gives one grandchild at 25% of the weights, 4-bit, 94.2%.
+**What I learned:** combine children through their *answers*, not their *weights*, when they differ; then compress.
+**Next step (the gap):** more seeds, a harder dataset (CIFAR-10), children with different *architectures*, real devices; and a fresh literature search on merging sparse / quantized models (2025–26) to check novelty.
+
+## I4 · Divide the *ways*: several learners learn the same concept differently   🔍 💡
+*Date:* 15 Dec 2026
+**Idea:** Several learners learning the *same* concept in different ways, then combined, learn it better than one learner, because we never know which way helps.
+**Intuition:** two people learning one concept notice different things.
+**Prediction:** combining diverse learners beats any single one; but the more different they are, the harder it is to merge their weights.
+**What would prove it wrong:** diverse learners combined no better than the best single one.
+**Closest existing work:** ensembles; the multi-view explanation (Allen-Zhu & Li 2020); ensemble distillation (Hinton et al. 2015); deep mutual learning (2018); co-training (1998).
+**What is different about mine:** the **trade-off** itself: how much diversity can there be before cheap weight merging breaks, especially when the combined model must be small enough for an edge device.
+**Test / result:** not yet.
+**Next step:** children on the same task, learning differently (random seeds → data subsets → augmentations → architectures); measure ensemble vs weight average vs distillation as diversity grows.
+
+## I5 · Doom scrolling vs bloom scrolling   🧪 ❌ (partly)
+*Date:* 15 Dec 2026
+**Idea:** A learner fed junk ("doom scrolling") rots, and one junk-fed child rots the whole family it is merged into.
+**Intuition:** what a brain consumes shapes it.
+**Prediction (recorded before the test):** junk spreads to the tasks the child never touched; a junk child is easy to catch because it changes a lot.
+**What would prove it wrong:** untouched tasks unaffected; the junk child indistinguishable from the others.
+**Closest existing work:** data quality ("Textbooks Are All You Need" 2023, data pruning 2022), "brain rot" in LLMs (2025 preprint), model collapse (*Nature* 2024), poisoning in federated learning.
+**What is different about mine:** testing it inside a merged family of learners.
+**Test / result:** [e04](experiments/README.md#e04--one-doom-scrolling-child): **both predictions wrong.** Random junk barely hurt (80% junk → still 93.9%); distillation kept the junk in its own lane; and the junk child changed the *least*, so a "distrust big changes" check never caught it.
+**What I learned:** random junk wastes learning; *systematic* junk (consistently wrong lessons) is what poisons, and it is harder to spot.
+**Next step:** systematic label flips; defences: similarity between children's updates, median instead of mean, a small trusted test set.
+
+## I6 · Neurons like biological ones: dendrites and many endpoints   🔍 💡
+*Date:* 16 Dec 2026
+**Idea:** Giving artificial neurons dendrite-like branches that compute on their own (and outputs that can be routed) makes networks better at something measurable.
+**Intuition:** a real neuron does much more than a weighted sum.
+**Prediction:** dendritic neurons reduce interference when one network learns several tasks.
+**What would prove it wrong:** no gain over a standard network with the same number of weights.
+**Closest existing work:** dendritic computation (Poirazi et al. 2003), active dendrites (Iyer et al. 2022), Kolmogorov–Arnold Networks (2024), capsule routing (2017), mixture of experts, spiking networks.
+**What is different about mine:** possibly combining with I3: dendrite branches as a cheap way for one grandchild to hold several children's skills.
+**Test / result:** not yet.
+**Next step:** dendrite-branch neurons vs standard, same weight count, on one task and on the e03 three-task family.
+
+---
+
+## Threads connecting the ideas
+
+```mermaid
+flowchart LR
+    I1["I1 prune + quantize"] --> I3["I3 parent → children → grandchild 🎯"]
+    I2["I2 reuse features"] --> I3
+    I3 --> I4["I4 diverse learners"]
+    I3 --> I5["I5 junk child"]
+    I3 --> I6["I6 dendritic neurons"]
+```
+
+The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**
