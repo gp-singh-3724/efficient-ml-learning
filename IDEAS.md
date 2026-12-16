@@ -11,6 +11,18 @@ changes over time. Learning questions go in the [FAQ](FAQ.md); tested results go
 
 **Status:** 💡 raw idea · 🔍 mapped to the literature · 🧪 tested · ✅ held up · ❌ prediction wrong · 🎯 possible research gap
 
+## My method: from biology to a testable idea
+
+Many of my ideas start from how real neurons and brains work. That is a legitimate source (the perceptron, CNNs,
+reinforcement learning's reward signal, replay and continual learning all came from it), but not every brain
+detail helps machines: planes fly without flapping. So each biology-inspired idea goes through four steps:
+
+1. **Analogy:** what does the brain do? (e.g. children prune unused synapses)
+2. **Principle:** *why* does it help the brain? (e.g. saves energy, keeps what is used)
+3. **Measurable benefit for machines:** energy, size, forgetting, data needed, robustness.
+4. **Test against a non-biological baseline** at the same cost, and check where the analogy breaks
+   (e04: random junk did *not* poison, unlike the "brain rot" intuition).
+
 ---
 
 ## Template
