@@ -183,6 +183,23 @@ low-voltage operation to save energy) for compressed models, where every remaini
 **Next step:** plain vs residual network, same size; delete one layer / add noise to one layer / flip bits in one
 layer; measure the accuracy drop.
 
+## I10 · Two branches that swap activation functions, then converge   🧪
+*Date:* 17 Dec 2026
+**Idea:** Splitting the network into two parallel branches with different activation functions (sigmoid / ReLU),
+swapping the functions halfway, then converging the branches, learns better or more robustly than one conventional
+chain of the same depth and size.
+**Intuition:** two different "ways of seeing" the same input, crossed over, and no single chain to fail (I4, I9).
+**Prediction (before testing):** *to fill in myself, before reading the result.*
+**What would prove it wrong:** same or worse clean accuracy *and* same or worse robustness than a plain network with
+the same depth and number of weights.
+**Closest existing work:** multi-branch networks (Inception 2015, ResNeXt 2017), ensembles, mixing activation
+functions / learned activations (e.g. Swish found by search, Ramachandran et al. 2017), I9's robustness literature.
+**What is different about mine:** the deliberate **swap** of activation functions between branches halfway down.
+**Test:** [e05](experiments/e05_two_branch_flip.py): MNIST; plain ReLU, plain sigmoid, two-branch without swap,
+two-branch with swap (concatenate or add); all 7 layers, about the same number of weights; 3 seeds; damage tests
+(noise on layer 1, layer 3 deleted).
+**Result:** *running.*
+
 ---
 
 ## Threads connecting the ideas
@@ -197,6 +214,7 @@ flowchart LR
     I1 --> I7["I7 qubits instead of bits"]
     I6 --> I8["I8 layers talk"]
     I8 --> I9["I9 chain = single point of failure"]
+    I9 --> I10["I10 two branches, swapped activations"]
 ```
 
 The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**
