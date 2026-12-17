@@ -93,6 +93,11 @@ detail helps machines: planes fly without flapping. So each biology-inspired ide
 - **I3f · many generations:** does knowledge compound, or decay like model collapse?
 - **I3g · grandchild gives back:** one grandchild, delivered in a different compressed version to each device
   (like Once-for-All networks, Cai et al. 2020).
+**Clarified motive (17 Dec 2026):** the point of specialised children is to **avoid firing every neuron for every
+input**, like the brain. *Insight:* merging into one grandchild (averaging, distillation) produces a **dense**
+network in which every neuron fires again, which contradicts the motive. The motive points to **I3d** (keep the
+children as experts + a router = a mixture of experts). Edge twist: store all experts in **flash**, load only the
+chosen one into **SRAM** (cf. "LLM in a flash", Alizadeh et al. 2023): compute *and* RAM scale with one expert.
 - **I3h · data-free distillation:** distillation won in e03 but needed the children's images in one place, which
   privacy forbids on real devices. Distil from synthetic or public data instead.
 
@@ -144,6 +149,22 @@ the open, practical route is quantum *maths* (tensor networks) on classical edge
 **Next step:** compress a trained layer with a tensor train (matrix product state) vs the low-rank SVD from the
 recap, same number of parameters; measure accuracy and on-device speed.
 
+## I8 · Let hidden layers talk to each other   🔍 💡
+*Date:* 17 Dec 2026
+**Idea:** Letting hidden layers exchange information (not just pass it forward once) makes a network better, as in the brain, where most connections run backwards or sideways.
+**Intuition:** the brain is full of feedback; a later layer may know something that helps an earlier one.
+**Prediction (before testing):** *to fill in myself.*
+**What would prove it wrong:** no gain over a feed-forward network of the same cost.
+**Closest existing work:** forward-skipping: residual / dense connections (ResNet 2016, DenseNet 2017); backwards:
+recurrent and feedback networks, predictive coding networks; back-and-forth until they agree: Hopfield / energy-based
+models, deep equilibrium models (Bai et al. 2019), capsule routing-by-agreement; sideways: lateral inhibition →
+softmax / normalisation; inside a layer: attention (Transformers).
+**What is different about mine:** possibly the edge version: talk *more* only on hard inputs (adaptive computation,
+Graves 2016), so easy inputs stay cheap.
+**Test / result:** not yet.
+**Next step:** decide which kind of "talking" I mean (forward skip, feedback, or back-and-forth), then compare with a
+plain network at equal compute.
+
 ---
 
 ## Threads connecting the ideas
@@ -156,6 +177,7 @@ flowchart LR
     I3 --> I5["I5 junk child"]
     I3 --> I6["I6 dendritic neurons"]
     I1 --> I7["I7 qubits instead of bits"]
+    I6 --> I8["I8 layers talk"]
 ```
 
 The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**
