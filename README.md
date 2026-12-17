@@ -19,7 +19,7 @@ Each topic is discussed in depth first, then written up here in my own words.
 | # | Topic | Status |
 |---|-------|--------|
 | 01 | [Pruning](01-pruning/) | notes + 3 labs written, in discussion |
-| 02 | Quantization | planned |
+| 02 | [Quantization](02-quantization/) | notes + 5 labs (from scratch: PTQ, calibration, integer-only inference, QAT, mixed precision) |
 | 03 | Knowledge distillation | planned |
 | 04 | Neural architecture search (NAS) | planned |
 | 05 | Efficient inference on MCUs (TinyML) | planned |
