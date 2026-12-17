@@ -179,9 +179,14 @@ local / layer-wise learning without one long chain (Forward-Forward, Hinton 2022
 edge hardware (bit flips, undervolting to save energy).
 **What is different about mine:** possibly the edge angle: robustness to *hardware* faults (bit flips in SRAM/flash,
 low-voltage operation to save energy) for compressed models, where every remaining weight matters more.
-**Test / result:** not yet.
-**Next step:** plain vs residual network, same size; delete one layer / add noise to one layer / flip bits in one
-layer; measure the accuracy drop.
+**Test / result:** layer damage in [e05](experiments/README.md#e05--two-branches-with-swapped-activations-and-the-single-point-of-failure)
+(two paths help, but only partly). Bit-flip **pilot** in
+[deep-learning-foundations 00d §6](https://github.com/gp-singh-3724/deep-learning-foundations/tree/main/00d-number-representation):
+MNIST MLP, random weight-bit flips: float32 falls to a 59.5% median at 100 flips (worst trial at 10 flips: 45%), while
+int8 keeps 95.9% even at 1,000 flips, because a float's exponent bits can make a weight astronomically large while
+int8 errors are bounded by the scale.
+**Next step:** the research project: sensitivity vs sparsity × bit-width (pruned models), which bits matter,
+a cheap protection, and measurements on a real microcontroller.
 
 ## I10 · Two branches that swap activation functions, then converge   🧪 ❌ (accuracy) · partly ✅ (robustness)
 *Date:* 17 Dec 2026
