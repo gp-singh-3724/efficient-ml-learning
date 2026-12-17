@@ -183,7 +183,7 @@ low-voltage operation to save energy) for compressed models, where every remaini
 **Next step:** plain vs residual network, same size; delete one layer / add noise to one layer / flip bits in one
 layer; measure the accuracy drop.
 
-## I10 · Two branches that swap activation functions, then converge   🧪
+## I10 · Two branches that swap activation functions, then converge   🧪 ❌ (accuracy) · partly ✅ (robustness)
 *Date:* 17 Dec 2026
 **Idea:** Splitting the network into two parallel branches with different activation functions (sigmoid / ReLU),
 swapping the functions halfway, then converging the branches, learns better or more robustly than one conventional
@@ -198,7 +198,13 @@ functions / learned activations (e.g. Swish found by search, Ramachandran et al.
 **Test:** [e05](experiments/e05_two_branch_flip.py): MNIST; plain ReLU, plain sigmoid, two-branch without swap,
 two-branch with swap (concatenate or add); all 7 layers, about the same number of weights; 3 seeds; damage tests
 (noise on layer 1, layer 3 deleted).
-**Result:** *running.*
+**Result:** [e05](experiments/README.md#e05--two-branches-with-swapped-activations-and-the-single-point-of-failure):
+the swap did **not** improve accuracy (95.6% vs plain ReLU 96.7%) and slowed learning, but it **balanced** how much
+the network relies on each branch. Two branches survive one-branch damage better than one chain (worst case
+deleting a layer: 18–38% vs 8%), but neither branch is a real backup, because training never asked them to be.
+**What I learned:** a design is only as robust as training makes it; backprop optimises clean accuracy, not
+redundancy. Test *both* branches before believing a robustness number (the first "88%" was one branch being ignored).
+**Next step:** branch dropout during training (each branch must answer alone); compare with skip connections.
 
 ---
 

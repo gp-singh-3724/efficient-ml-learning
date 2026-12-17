@@ -8,6 +8,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 | e02 | Three ways for a new model to use (and keep learning from) those features | [`e02_three_ways_to_reuse_features.py`](e02_three_ways_to_reuse_features.py) | ~10 min |
 | e03 | Parent → several children → one grandchild (merging, federated rounds, differently compressed children) | [`e03_parent_children_grandchild.py`](e03_parent_children_grandchild.py) | ~25 min |
 | e04 | One "doom-scrolling" child fed junk labels: does it rot the family? | [`e04_doom_scrolling_child.py`](e04_doom_scrolling_child.py) | ~15 min |
+| e05 | Two branches with swapped activation functions; is a two-path network free of the single point of failure? | [`e05_two_branch_flip.py`](e05_two_branch_flip.py) | ~8 min |
 
 ---
 
@@ -323,3 +324,47 @@ updates, robust aggregation such as coordinate-wise median, checking each child 
 
 *Caveats:* one seed per diet; averaging is noisy (see finding 3), so only large differences in the averaging rows
 are meaningful.
+
+---
+
+## e05 · Two branches with swapped activations, and the single point of failure
+
+**My design (I10):** split the network into two parallel branches of 5 layers. Branch A: sigmoid, sigmoid, then
+**swap** to ReLU, ReLU, ReLU. Branch B: the opposite. Converge the branches (concatenate or add), then one hidden
+layer and the output. **Question (I9):** a plain network is one chain, so one damaged layer ruins everything; do
+two paths remove that single point of failure?
+
+Compared on MNIST at the **same depth (7 layers) and about the same number of weights (~143k)**, 3 seeds, 5 epochs.
+Damage is applied to the trained network **with no retraining** (as on a deployed device): noise on the first hidden
+layer (std = that layer's own spread), or hidden layer 3 deleted (its input passed straight through), to both
+branches, or to one branch only.
+
+![e05](figures/e05_two_branch_flip.png)
+
+| Test accuracy (%) | clean | noise, all | noise, A only | noise, B only | layer 3 deleted, all | deleted, A only | deleted, B only |
+|---|---|---|---|---|---|---|---|
+| plain ReLU | **96.69** | **79.3** | 79.3* | 79.3* | 8.3 | 8.3* | 8.3* |
+| plain sigmoid | 92.44 | 45.1 | | | 14.9 | | |
+| two branches, no swap (concat) | 95.97 | 68.8 | **93.6** | 72.0 | 13.5 | **88.1** | 18.1 |
+| two branches + swap (concat) | 95.56 | 58.0 | 67.3 | 84.0 | 9.9 | 26.9 | 49.8 |
+| two branches + swap (add) | 95.59 | 57.3 | 68.2 | 83.5 | 11.6 | 37.6 | 50.6 |
+
+\* a plain network has one chain, so "one branch" damage hits the whole chain.
+
+**Findings:**
+1. **The swap did not help accuracy.** Plain ReLU is best (96.69%); the swapped versions are ~1 point lower and
+   learn more slowly: deep sigmoid layers slow learning (vanishing gradients).
+2. **Two paths help only partly, because the branches are not equal partners.** Without the swap, deleting a
+   layer in branch A leaves 88%, but in branch B only 18%: the network had learned to rely mostly on the ReLU
+   branch B, so A was close to a spare. The first, impressive "88%" was mostly "A was barely used".
+3. **The swap balanced the branches.** With it, each branch matters (deleted: 27–38% vs 50%) and noise in either
+   branch is survivable (67–84%). Neither branch is a full backup, though.
+4. **Worst case is what counts** (you don't choose which part fails). Deleting a layer: plain 8%; two branches
+   18% (no swap), 27% (swap, concat), 38% (swap, add). Better than one chain, far from robust.
+5. **Why:** training only optimises clean accuracy. Nothing pushes each branch to be able to answer alone, so
+   backprop lets them depend on each other unevenly. Robustness has to be *trained for* or *built in*.
+
+**Next (prediction first):** **branch dropout**: during training, randomly switch off a whole branch so each must
+work alone (like dropout / stochastic depth); and a plain network **with skip connections** at the same size.
+
+*Caveats:* MNIST, 5 epochs, small MLPs; damage of one kind per test; one noise level.
