@@ -206,6 +206,26 @@ deleting a layer: 18–38% vs 8%), but neither branch is a real backup, because 
 redundancy. Test *both* branches before believing a robustness number (the first "88%" was one branch being ignored).
 **Next step:** branch dropout during training (each branch must answer alone); compare with skip connections.
 
+## I11 · Use it or lose it: remove neurons that are rarely used   🔍 💡
+*Date:* 17 Dec 2026
+**Idea:** Track how often each neuron is actually used; strengthen often-used connections and gradually remove
+neurons that stay unused for a long time, as the brain forgets what it does not use.
+**Intuition:** synaptic pruning and forgetting in the brain: unused connections fade, used ones get stronger.
+**Prediction (before testing):** *to fill in myself.*
+**What would prove it wrong:** removing rarely-used neurons hurts more than removing small-weight ones at the same size,
+or hurts rare-but-important inputs badly.
+**Closest existing work:** "weak connection" = small weight → magnitude pruning (my pruning chapter, e01); "rarely
+used neuron" = activation-based pruning (APoZ, Hu et al. 2016: prune neurons that are mostly zero); "fire together,
+wire together" (Hebb 1949); drop weak connections and **regrow** new ones during training, like synapse turnover
+(SET, Mocanu et al. 2018; RigL, Evci et al. 2020); weight decay = slow forgetting of what gets no gradient; pruning
+hurts rare examples most (Hooker et al. 2019, "What do compressed deep neural networks forget?").
+**What is different about mine:** the **on-device, per-user** version: each device counts which neurons *its own*
+inputs use (no labels needed) and prunes the rest, so every device gets a model shrunk to its user; with a way to
+**regrow** if the user's data changes.
+**Test / result:** not yet.
+**Next step:** usage-based vs magnitude pruning at equal size; overall accuracy *and* accuracy on a rare class; then
+the per-device version where each device sees only some classes.
+
 ---
 
 ## Threads connecting the ideas
@@ -221,6 +241,7 @@ flowchart LR
     I6 --> I8["I8 layers talk"]
     I8 --> I9["I9 chain = single point of failure"]
     I9 --> I10["I10 two branches, swapped activations"]
+    I1 --> I11["I11 use it or lose it"]
 ```
 
 The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**
