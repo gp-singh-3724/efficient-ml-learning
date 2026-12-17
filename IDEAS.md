@@ -165,6 +165,24 @@ Graves 2016), so easy inputs stay cheap.
 **Next step:** decide which kind of "talking" I mean (forward skip, feedback, or back-and-forth), then compare with a
 plain network at equal compute.
 
+## I9 · The layer chain as a single point of failure   🔍 💡
+*Date:* 17 Dec 2026
+**Idea:** In a plain feed-forward network every layer depends only on the one before it, so one damaged or noisy
+early layer ruins everything after it; giving information more than one path removes that single point of failure.
+**Intuition:** a chain is only as strong as its weakest link; the brain has parallel and redundant pathways.
+**Prediction (before testing):** *to fill in myself.*
+**What would prove it wrong:** removing or corrupting one layer hurts a plain network no more than a multi-path one.
+**Closest existing work:** residual networks behave like ensembles of many shorter paths, and deleting one layer
+barely hurts them while it breaks a plain network (Veit et al. 2016); stochastic depth (Huang et al. 2016: randomly
+skip layers in training); dropout (no single neuron is relied on); ensembles and parallel branches; early exits;
+local / layer-wise learning without one long chain (Forward-Forward, Hinton 2022); fault-tolerant inference on
+edge hardware (bit flips, undervolting to save energy).
+**What is different about mine:** possibly the edge angle: robustness to *hardware* faults (bit flips in SRAM/flash,
+low-voltage operation to save energy) for compressed models, where every remaining weight matters more.
+**Test / result:** not yet.
+**Next step:** plain vs residual network, same size; delete one layer / add noise to one layer / flip bits in one
+layer; measure the accuracy drop.
+
 ---
 
 ## Threads connecting the ideas
@@ -178,6 +196,7 @@ flowchart LR
     I3 --> I6["I6 dendritic neurons"]
     I1 --> I7["I7 qubits instead of bits"]
     I6 --> I8["I8 layers talk"]
+    I8 --> I9["I9 chain = single point of failure"]
 ```
 
 The thread so far: **many small, compressed learners, combined into one small model that runs on a device.**
