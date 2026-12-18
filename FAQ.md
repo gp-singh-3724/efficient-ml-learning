@@ -718,3 +718,40 @@ print", *Nature Physics* 2015).
    programs cheaper to compile and control.
 
 **For edge AI × quantum, route 2 is the practical bridge:** quantum maths, classical edge hardware.
+
+### Q: Can our pruned parent model (train → prune + retrain loop) be represented in qubits?
+*Asked 18 Dec 2026. Follow-up to the entry above, for idea [I4/I7](IDEAS.md)*
+
+```mermaid
+flowchart LR
+    P["pruned parent<br/>421,408 weight slots<br/>~21,000 nonzero (95% pruned)"] --> E["amplitude encoding<br/>weight i → amplitude of |i⟩<br/>19 qubits (2¹⁹ = 524,288 slots)"]
+    E --> W["✅ it fits:<br/>pruned weights = amplitude 0"]
+    E --> L["❌ loading: ~21,000+ gates<br/>for EVERY copy"]
+    E --> R["❌ reading: 1 measurement = 1 index<br/>(19 bits), sign invisible<br/>→ millions of copies to recover 4-bit weights"]
+    E --> C["❌ no copying (no-cloning),<br/>state lasts µs–ms, needs ~mK cooling"]
+    P --> T["✅ practical: tensor-network (MPS)<br/>form of the layers on a normal chip"]
+```
+
+**Yes, it can be written down in qubits, but it doesn't help.** With amplitude encoding, weight $w_i$ (scaled so
+$\sum_i w_i^2 = 1$) becomes the amplitude of basis state $|i\rangle$:
+$|\psi\rangle = \sum_i w_i\,|i\rangle$. The parent has 421,408 weight slots, and $\lceil\log_2 421{,}408\rceil = 19$,
+so **19 qubits** hold the whole network. The 95% pruned weights are simply amplitude 0. That much is real.
+
+**The catches:**
+- **Writing it in costs as much as the weights.** Preparing a general state with about 21,000 nonzero amplitudes
+  needs on the order of 21,000 gates. And it has to be done again for **every** copy, because measuring destroys the
+  state and the no-cloning theorem forbids copying it.
+- **Reading it out is worse.** One measurement returns one index $i$, with probability $w_i^2$: 19 bits per copy
+  (the Holevo bound). The sign of $w_i$ never shows up, so recovering it needs extra interference circuits. To see
+  each of the ~21,000 weights often enough to know it to 4 bits takes on the order of **millions of prepared
+  copies**, compared with reading about 10 KiB from flash on a microcontroller.
+- **Hardware:** the state lives for microseconds to milliseconds on a chip cooled to millikelvin. That rules out
+  edge devices.
+
+**When would it make sense?** Only if the **input** also arrives as a quantum state, the **whole forward pass**
+runs as quantum operations, and you read out just the class: about 4 bits, so few measurements. For a classical
+image on a classical device, the conversion in and out costs more than the network itself.
+
+**What to take away for I7:** "19 qubits instead of 10 KiB" is a counting trick, not a saving. The practical
+experiment is **quantum-inspired**: rewrite the parent's big `fc1` layer (3,136 × 128) as a tensor train / matrix
+product state, the mathematics of many-qubit states, and compare it with pruning at the same parameter count.
