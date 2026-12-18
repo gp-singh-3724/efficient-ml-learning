@@ -109,6 +109,12 @@ chosen one into **SRAM** (cf. "LLM in a flash", Alizadeh et al. 2023): compute *
 **What would prove it wrong:** diverse learners combined no better than the best single one.
 **Closest existing work:** ensembles; the multi-view explanation (Allen-Zhu & Li 2020); ensemble distillation (Hinton et al. 2015); deep mutual learning (2018); co-training (1998).
 **What is different about mine:** the **trade-off** itself: how much diversity can there be before cheap weight merging breaks, especially when the combined model must be small enough for an edge device.
+**Test design (18 Dec 2026, written before running):** [e06](experiments/e06_diverse_children.py). Parent =
+SmallCNN on Fashion-MNIST, train → prune + retrain to 95% → 4-bit k-means. Its frozen 4-bit conv features are the
+shared feature space. 5 children (small heads) learn a concept the parent never saw (KMNIST) at 4 diversity levels:
+same start → own start → own data → own way of seeing (augmentations). Combine by ensemble, weight average and
+distillation; compare with the best child and with one child trained 5× as long. The prediction counts as **held**
+if the ensemble beats the best child at every level AND the weight-average loss grows with diversity.
 **Test / result:** not yet.
 **Next step:** children on the same task, learning differently (random seeds → data subsets → augmentations → architectures); measure ensemble vs weight average vs distillation as diversity grows.
 
