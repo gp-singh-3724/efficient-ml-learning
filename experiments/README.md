@@ -9,6 +9,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 | e03 | Parent → several children → one grandchild (merging, federated rounds, differently compressed children) | [`e03_parent_children_grandchild.py`](e03_parent_children_grandchild.py) | ~25 min |
 | e04 | One "doom-scrolling" child fed junk labels: does it rot the family? | [`e04_doom_scrolling_child.py`](e04_doom_scrolling_child.py) | ~15 min |
 | e05 | Two branches with swapped activation functions; is a two-path network free of the single point of failure? | [`e05_two_branch_flip.py`](e05_two_branch_flip.py) | ~8 min |
+| e06 | Five children learn a new concept from a compressed parent's 4-bit features, at rising diversity; ensemble vs weight average vs distillation (I4) | [`e06_diverse_children.py`](e06_diverse_children.py) | ~10 min |
 
 ---
 
@@ -368,3 +369,40 @@ branches, or to one branch only.
 work alone (like dropout / stochastic depth); and a plain network **with skip connections** at the same size.
 
 *Caveats:* MNIST, 5 epochs, small MLPs; damage of one kind per test; one noise level.
+
+---
+
+## e06 · Five children learn a new concept from a compressed parent
+
+**Idea I4:** several learners learning the same concept in different ways, combined, beat one learner; but the more
+different they are, the harder their weights are to merge.
+
+**Setup.**
+- **Parent:** SmallCNN on Fashion-MNIST, train → prune + retrain (50 → 75 → 90 → 95%) → 4-bit k-means:
+  **91.05%**, 21,071 nonzero weights (≈10 KiB).
+- **Feature space:** the frozen parent's conv features, 3,136 numbers × 4 bits per image.
+- **Children:** 5 heads (3,136 → 256 → 10) each learn **KMNIST** (Japanese characters, never seen by the parent)
+  from those features only. Diversity levels: L0 same start (only the data order differs) · L1 own start ·
+  L2 + own fifth of the data · L3 + own way of seeing (none / shift / rotate / noise / erase).
+
+![e06](figures/e06_diverse_children.png)
+
+| Level | Children | Disagree | Best child | Ensemble (5×) | Weight avg (1×) | Distilled (1×) |
+|---|---|---|---|---|---|---|
+| L0 same start | 92.8–94.0 | 4.2% | 94.03 | **94.42** | 91.74 | 93.64 |
+| L1 own start | 92.8–93.9 | 4.4% | 93.93 | **94.28** | 79.22 | 93.54 |
+| L2 own data | 88.6–89.2 | 8.9% | 89.15 | **90.40** | 74.34 | 90.10 |
+| L3 own way | 88.1–92.0 | 11.7% | 92.02 | **93.01** | 84.24 | 91.82 |
+
+**Control:** one child trained 5× as long on all the data: **95.16%**, better than every family.
+
+**Takeaways.**
+1. The ensemble always beats its best child, most where the children disagree most (L2, L3). But it costs 5×,
+   and at the same training compute **one learner wins**. Diversity helps at equal model size, not at equal compute.
+2. Weight averaging breaks as soon as the children **start from different weights** (−2.3 → −14.7 points), not in
+   proportion to how differently they answer: L3, the most diverse, merged better than L1. Children with different
+   starts have their hidden neurons in different orders, so averaging mixes unrelated neurons (permutation symmetry).
+3. **Distillation** gives one 1× head within 0.3–1.2 points of the ensemble at every level: the way to combine
+   diverse children for an edge device (same lesson as e03).
+
+*Caveats:* one seed; L2/L3 children each see only a fifth of the images, which makes each child weaker.

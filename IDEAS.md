@@ -101,7 +101,7 @@ chosen one into **SRAM** (cf. "LLM in a flash", Alizadeh et al. 2023): compute *
 - **I3h · data-free distillation:** distillation won in e03 but needed the children's images in one place, which
   privacy forbids on real devices. Distil from synthetic or public data instead.
 
-## I4 · Divide the *ways*: several learners learn the same concept differently   🔍 💡
+## I4 · Divide the *ways*: several learners learn the same concept differently   🧪 ✅ (partly) ❌ (partly)
 *Date:* 15 Dec 2026
 **Idea:** Several learners learning the *same* concept in different ways, then combined, learn it better than one learner, because we never know which way helps.
 **Intuition:** two people learning one concept notice different things.
@@ -115,8 +115,19 @@ shared feature space. 5 children (small heads) learn a concept the parent never 
 same start → own start → own data → own way of seeing (augmentations). Combine by ensemble, weight average and
 distillation; compare with the best child and with one child trained 5× as long. The prediction counts as **held**
 if the ensemble beats the best child at every level AND the weight-average loss grows with diversity.
-**Test / result:** not yet.
-**Next step:** children on the same task, learning differently (random seeds → data subsets → augmentations → architectures); measure ensemble vs weight average vs distillation as diversity grows.
+**Test / result:** [e06](experiments/README.md#e06--five-children-learn-a-new-concept-from-a-compressed-parent), 1 seed.
+- Part 1 ✅ **against the best child:** the ensemble wins at every level (+0.4, +0.4, +1.3, +1.0 points), and
+  gains most where children disagree most. ❌ **against a fair single learner:** one child trained 5× as long on all
+  the data (95.2%) beats every family (best ensemble 94.4%), and the ensemble costs 5× to run.
+- Part 2 ✅ partly: weight averaging loses 2.3 points with the same start, then **14.7** with different starts. But
+  it does NOT keep growing with diversity: the most diverse family (L3, 11.7% disagreement) merged *better* (−7.8)
+  than L1 (4.4% disagreement, −14.7).
+- Distillation is the robust combiner: one head at 1× cost, within 0.3–1.2 points of the ensemble at every level.
+**What I learned:** what breaks weight merging is not *how differently the children answer* but *whether they
+started from the same weights* (hidden neurons of children with different starts are shuffled relative to each
+other; known as permutation symmetry / linear mode connectivity, Frankle et al. 2020, Git Re-Basin 2022). And
+"diverse beats single" only holds at equal size, not at equal training compute.
+**Next step:** (a) 3 seeds; (b) all children from the SAME start but their own data / way, to separate "start" from "diversity"; (c) align the neurons (Re-Basin) before averaging; (d) why L3 merged better than L2 (one seed, so it may be noise).
 
 ## I5 · Doom scrolling vs bloom scrolling   🧪 ❌ (partly)
 *Date:* 15 Dec 2026
