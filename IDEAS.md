@@ -127,6 +127,12 @@ if the ensemble beats the best child at every level AND the weight-average loss 
 started from the same weights* (hidden neurons of children with different starts are shuffled relative to each
 other; known as permutation symmetry / linear mode connectivity, Frankle et al. 2020, Git Re-Basin 2022). And
 "diverse beats single" only holds at equal size, not at equal training compute.
+**Follow-up (b), 19 Dec 2026, written before running:** [e06b](experiments/e06b_same_start.py): all 5 children
+start from the SAME weights; only their data (own fifth) and/or way of seeing (augmentation) differ.
+*Prediction:* the user chose to "see what happens" without a new prediction, so the test is against the original I4
+wording: "the more different they are, the harder to merge". That predicts the same-start families with their own
+data / way still merge clearly worse than S0. *Claude's hypothesis (e06's lesson), recorded separately:* with a
+shared start, weight averaging stays close to the best child even as disagreement grows.
 **Next step:** (a) 3 seeds; (b) all children from the SAME start but their own data / way, to separate "start" from "diversity"; (c) align the neurons (Re-Basin) before averaging; (d) why L3 merged better than L2 (one seed, so it may be noise).
 
 ## I5 · Doom scrolling vs bloom scrolling   🧪 ❌ (partly)
