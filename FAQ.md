@@ -311,6 +311,57 @@ our SmallCNN layers, fp32, with each tensor moved once.)*
 **Limits of the model:** it is an *upper bound*. Real code sits below the roof (cache misses, poor tiling, framework
 overhead). There are several roofs at once: DRAM, then L2/SRAM, then registers. Each memory level has its own sloped line.
 
+### Q: What is ESP-IDF?
+*Asked 19 Dec 2026, while setting up an ESP32-S3-N16R8 board*
+
+```mermaid
+flowchart LR
+    subgraph MAC["on the Mac: ESP-IDF"]
+        C["my C code<br/>main.c with app_main()"] --> B["idf.py build<br/>CMake + Ninja"]
+        K["IDF components<br/>FreeRTOS, drivers (GPIO, UART, SPI, I2C),<br/>Wi-Fi/BLE, esp_timer, heap"] --> B
+        CFG["sdkconfig<br/>(menuconfig: flash size,<br/>PSRAM, CPU MHz)"] --> B
+        B --> X["xtensa-esp32s3-elf-gcc<br/>cross-compiler"]
+        X --> BIN["bootloader.bin<br/>partition-table.bin<br/>app.bin"]
+    end
+    BIN -->|"idf.py flash<br/>(esptool over USB)"| F["board flash<br/>16 MB"]
+    subgraph CHIP["on the ESP32-S3"]
+        F --> R["ROM boot → 2nd-stage bootloader<br/>→ start FreeRTOS → app_main() in a task"]
+    end
+    R -->|"printf over USB"| M["idf.py monitor<br/>(serial terminal)"]
+```
+
+**ESP-IDF** = *Espressif IoT Development Framework*: the **official SDK** from Espressif, the company that makes the
+ESP32 chips. It is everything needed to turn C code into a program running on the chip:
+
+| Part | What it does | Equivalent in the STM32 world |
+|---|---|---|
+| **Cross-compiler** (`xtensa-esp32s3-elf-gcc`) | compiles C for the chip's Xtensa LX7 CPU, not for the Mac's ARM CPU | `arm-none-eabi-gcc` |
+| **Components** | FreeRTOS, drivers for GPIO / UART / SPI / I2C / ADC, Wi-Fi, Bluetooth, timers, memory allocators, ESP-NN (fast NN kernels) | STM32Cube HAL + middleware |
+| **Build system** (`idf.py`, CMake) | builds your code together with the components it needs | CubeIDE / Makefile |
+| **Configuration** (`menuconfig` → `sdkconfig`) | chip options: flash size, PSRAM, CPU frequency, log level | CubeMX `.ioc` |
+| **Flasher** (`esptool`, via `idf.py flash`) | writes bootloader + partition table + app into the board's flash over USB | ST-Link utility |
+| **Monitor** (`idf.py monitor`) | serial terminal showing your `printf`s, decodes crash addresses | a serial terminal |
+
+**Two differences from bare-metal C:**
+1. **There is no `main()` to write.** IDF's start-up code runs first: it sets up clocks, memory (including PSRAM), and
+   starts the **FreeRTOS** scheduler. It then calls your `app_main()` inside a FreeRTOS task. So you always have an
+   RTOS: use `vTaskDelay()` to wait, not a busy loop. (The watchdog resets the chip if a task never yields.)
+2. **Everything is a component.** Your `main/` folder is itself a component that lists what it needs
+   (`PRIV_REQUIRES esp_timer ...`) in its `CMakeLists.txt`.
+
+**ESP-IDF vs Arduino:** the Arduino core for ESP32 is a simpler layer **built on top of** ESP-IDF (`setup()` / `loop()`
+run inside an IDF task). Arduino is quicker to start with; ESP-IDF gives full control over memory, both cores,
+configuration and timing, which is what edge-AI work needs. TensorFlow Lite Micro and ESP-DL for running neural networks on
+the ESP32 are both ESP-IDF components.
+
+**The daily loop:**
+```bash
+. ~/esp/esp-idf/export.sh        # once per terminal: puts idf.py and the compiler on PATH
+idf.py set-target esp32s3        # once per project
+idf.py build                     # compile
+idf.py -p /dev/cu.usbmodem1234561 flash monitor   # write to the board, then watch its output (exit: Ctrl+])
+```
+
 ---
 
 ## Sensors
