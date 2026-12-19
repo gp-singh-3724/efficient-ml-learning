@@ -362,6 +362,29 @@ idf.py build                     # compile
 idf.py -p /dev/cu.usbmodem1234561 flash monitor   # write to the board, then watch its output (exit: Ctrl+])
 ```
 
+### Q: The board has no screen. Where does the output of `printf` appear?
+*Asked 19 Dec 2026*
+
+```mermaid
+flowchart LR
+    P["printf() on the ESP32-S3"] --> U["USB Serial/JTAG unit<br/>inside the chip"]
+    U -->|"USB-C cable"| D["Mac: /dev/cu.usbmodem…<br/>(a virtual serial port)"]
+    D --> M["a serial terminal reads it<br/>idf.py monitor · screen · Python pyserial"]
+    M --> T["text in my Terminal window"]
+```
+
+On the **Mac, in a terminal**. `printf` on the chip sends text out over the USB cable. The S3 has a USB-serial unit
+built in, so the board shows up on the Mac as a serial port, `/dev/cu.usbmodem1234561`. Nothing appears until
+a program on the Mac **opens that port and reads it**:
+- `idf.py -p /dev/cu.usbmodem1234561 monitor`: the usual way (interactive; exit with `Ctrl+]`). It can also reset
+  the board and decode crash backtraces into file:line;
+- `screen /dev/cu.usbmodem1234561 115200`: any plain serial terminal works (exit: `Ctrl+A`, then `K`);
+- a short Python script with `pyserial`, to capture output non-interactively.
+
+Output printed **before** the terminal opened the port is lost (no one was listening), which is why test programs
+wait ~1 s at start or are reset right after the monitor opens. Only **one** program can hold the port at a time:
+close the monitor before flashing again (`idf.py flash monitor` does both in order).
+
 ---
 
 ## Sensors
