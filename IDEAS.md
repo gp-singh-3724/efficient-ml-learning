@@ -133,7 +133,16 @@ start from the SAME weights; only their data (own fifth) and/or way of seeing (a
 wording: "the more different they are, the harder to merge". That predicts the same-start families with their own
 data / way still merge clearly worse than S0. *Claude's hypothesis (e06's lesson), recorded separately:* with a
 shared start, weight averaging stays close to the best child even as disagreement grows.
-**Next step:** (a) 3 seeds; (b) all children from the SAME start but their own data / way, to separate "start" from "diversity"; (c) align the neurons (Re-Basin) before averaging; (d) why L3 merged better than L2 (one seed, so it may be noise).
+*Result (b):* [e06b](experiments/README.md#e06b--same-start-is-it-the-start-or-the-diversity), 1 seed. The original
+I4 wording ❌; Claude's hypothesis ✅. With a shared start, weight averaging loses only **1.0–2.9 points** at every
+level of diversity (own data −1.1, own way −1.0, both −2.9), compared with 7.8–14.8 points with different starts.
+Doubling the disagreement (4.2% → 9%) did NOT make merging harder (−2.3 → −1.1). The same diverse children merge
+13.6 points better (own data: 87.9% vs 74.3%) just because they started from the same weights.
+*What I learned:* **the shared start is what makes diverse learners mergeable**, not low diversity. So I4's trade-off
+can be escaped: give every child the same start (e.g. the parent's), then let it learn its own way. This is why
+merging methods (model soups, task arithmetic, FedAvg) all fine-tune from one shared pretrained model.
+**Next step:** (a) 3 seeds; (c) align the neurons (Re-Basin) so children with different starts can merge too;
+(e) does a shared start keep merging cheap when children learn DIFFERENT concepts (back to I3)?
 
 ## I5 · Doom scrolling vs bloom scrolling   🧪 ❌ (partly)
 *Date:* 15 Dec 2026

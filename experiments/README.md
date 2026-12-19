@@ -10,6 +10,7 @@ Ideas that came up while learning, each tested on a real network with measured n
 | e04 | One "doom-scrolling" child fed junk labels: does it rot the family? | [`e04_doom_scrolling_child.py`](e04_doom_scrolling_child.py) | ~15 min |
 | e05 | Two branches with swapped activation functions; is a two-path network free of the single point of failure? | [`e05_two_branch_flip.py`](e05_two_branch_flip.py) | ~8 min |
 | e06 | Five children learn a new concept from a compressed parent's 4-bit features, at rising diversity; ensemble vs weight average vs distillation (I4) | [`e06_diverse_children.py`](e06_diverse_children.py) | ~10 min |
+| e06b | Same, but every child starts from the SAME weights: is it the start or the diversity that breaks weight merging? | [`e06b_same_start.py`](e06b_same_start.py) | ~8 min |
 
 ---
 
@@ -406,3 +407,35 @@ different they are, the harder their weights are to merge.
    diverse children for an edge device (same lesson as e03).
 
 *Caveats:* one seed; L2/L3 children each see only a fifth of the images, which makes each child weaker.
+
+---
+
+## e06b · Same start: is it the start or the diversity?
+
+e06 left a puzzle: weight averaging broke with different starting weights, but the most diverse family merged better
+than a less diverse one. Here **all 5 children start from the same initial weights**; only their data and/or their
+way of seeing differ. Everything else is as in e06.
+
+![e06b](figures/e06b_same_start.png)
+
+| Family (all same start) | Disagree | Best child | Ensemble (5×) | Weight avg (1×) | Loss vs best | Distilled (1×) |
+|---|---|---|---|---|---|---|
+| S0 only data order differs | 4.2% | 94.03 | 94.42 | 91.74 | −2.3 | 93.64 |
+| S1 + own data | 9.1% | 89.03 | 90.44 | **87.93** | −1.1 | 89.91 |
+| S2 + own way | 8.6% | 93.57 | **94.75** | **92.53** | −1.0 | 93.72 |
+| S3 + own data + own way | 11.5% | 91.97 | 92.75 | **89.12** | −2.9 | 91.76 |
+| *e06 L2: own start + own data* | 8.9% | 89.15 | 90.40 | 74.34 | −14.8 | 90.10 |
+| *e06 L3: own start + data + way* | 11.7% | 92.02 | 93.01 | 84.24 | −7.8 | 91.82 |
+
+**Takeaways.**
+1. **The start decides mergeability, not the diversity.** With a shared start, averaging loses 1–3 points whatever
+   the children do; with different starts it loses 8–15. The same kind of children merge 13.6 points better
+   (S1 vs L2) only because they began from the same weights.
+2. Diversity with a shared start is close to free for merging: S1 and S2 disagree twice as much as S0 yet merge
+   *better*.
+3. This is why practical merging (model soups, task arithmetic, FedAvg) always fine-tunes from **one shared
+   pretrained model**: here, every child should start from the same weights on top of the parent.
+4. Still true from e06: one child trained 5× as long (95.16%) beats every family, including the best ensemble here
+   (S2, 94.75%).
+
+*Caveat:* one seed.
