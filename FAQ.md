@@ -829,3 +829,74 @@ image on a classical device, the conversion in and out costs more than the netwo
 **What to take away for I7:** "19 qubits instead of 10 KiB" is a counting trick, not a saving. The practical
 experiment is **quantum-inspired**: rewrite the parent's big `fc1` layer (3,136 × 128) as a tensor train / matrix
 product state, the mathematics of many-qubit states, and compare it with pruning at the same parameter count.
+
+### Q: If logistic regression were implemented in quantum ML, what would change?
+*Asked 20 Dec 2026, while coding logistic regression ([P02c in deep-learning-foundations](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/practice/p02c_logistic_regression/exercise.py)). Figure: `faq/make_faq_figures.py` → `quantum_logreg()`, an exact state-vector simulation in NumPy*
+
+```mermaid
+flowchart TB
+    subgraph C["Classical logistic regression"]
+        c1["x (numbers)"] --> c2["z = wᵀx + b"] --> c3["p = σ(z)"] --> c4["loss: cross-entropy"]
+        c4 -. "backprop: dL/dz = p − y" .-> c2
+    end
+    subgraph Q["Quantum (variational) classifier"]
+        q1["x → rotation ANGLES<br/>RY(x₁)⊗RY(x₂) on |00⟩"] --> q2["trainable gates U(θ)<br/>RY(θ₀)⊗RY(θ₁), CNOT, RY(θ₂)"] --> q3["measure qubit 1, many shots<br/>p = (1 − ⟨Z⟩)/2"] --> q4["loss: cross-entropy (same)"]
+        q4 -. "parameter shift:<br/>2 extra circuit runs per angle" .-> q2
+    end
+```
+
+![quantum logistic regression](faq/figures/quantum_logreg.png)
+
+**The task, the labels and the loss stay the same.** What changes is how the probability $p$ is computed and how
+its derivative is obtained. Each step side by side:
+
+| Step | Classical | Quantum (variational circuit) |
+|---|---|---|
+| **Input** | $x$ used as numbers | $x$ must be **loaded** into a state: here each feature becomes a rotation angle, $RY(x_i)$, so features are scaled into an angle range first. Loading is part of the model |
+| **Parameters** | weights $w$, bias $b$ (any real numbers) | **gate angles** $\theta$: periodic (an angle and the same angle $+2\pi$ act the same) |
+| **Score** | $z = w^Tx + b$, linear in $x$ | $\langle Z\rangle = \langle\psi(x)\vert U(\theta)^\dagger Z\, U(\theta)\vert\psi(x)\rangle$ |
+| **Probability** | $\sigma(z)$, a function we choose | the **Born rule**: $P(\text{read } 1) = (1-\langle Z\rangle)/2$. Physics keeps it in $[0,1]$, so no sigmoid is needed |
+| **One prediction** | one exact pass | an **estimate** from $S$ repeated runs ("shots"); its noise is $\sqrt{p(1-p)/S}$ |
+| **Gradient** | backprop: one backward pass gives every $\partial L/\partial w$ | the state inside the machine can't be read without destroying it, so no backprop. The **parameter-shift rule** runs the circuit at $\theta_k \pm \pi/2$, for every angle |
+| **Loss and update** | cross-entropy, $w \leftarrow w - \alpha\,dw$ | the same cross-entropy and the same update, done on a classical computer |
+
+**Where the maths differs.**
+1. **Linear, but in a different space.** The output can be written $\mathrm{Tr}\big(\rho(x)\,M_\theta\big)$, with
+   $\rho(x) = \vert\psi(x)\rangle\langle\psi(x)\vert$ and $M_\theta = U^\dagger Z U$. That is a *linear* model, like
+   logistic regression, but on the features $\rho(x)$: a $2^n$-dimensional map built from $\cos$ and $\sin$ of
+   the inputs. So the quantum classifier is a **kernel method** (Schuld 2021). This is why its boundary in the
+   figure is curved, while logistic regression's is a straight line.
+2. **Parameter shift instead of the chain rule.** For a gate $e^{-i\theta G/2}$ with $G^2 = I$ (true for RY), the
+   expectation is a sinusoid, $f(\theta) = A\cos\theta + B\sin\theta + C$. Then exactly:
+   $$\frac{\partial f}{\partial \theta} = \frac{f(\theta + \pi/2) - f(\theta - \pi/2)}{2}.$$
+   This is **not** a finite-difference approximation: the shift is large ($\pi/2$) and the result is exact. In the
+   simulation it agreed with nudging to 8 decimals (for example −0.40501081 both ways). The catch is the cost:
+   2 circuits per parameter per example, each repeated for many shots. Backprop gets every gradient for about the
+   price of one extra pass.
+3. **Chain rule into the loss is unchanged:** $\frac{\partial L}{\partial \theta_k} = \frac{\partial L}{\partial p}\cdot\left(-\tfrac12\frac{\partial\langle Z\rangle}{\partial\theta_k}\right)$,
+   with $\frac{\partial L}{\partial p} = \frac{p-y}{p(1-p)}$, the same factor as in the classical derivation.
+
+**Measured on the same toy data** (2 features, 3 trainable parameters each, 300 to 500 gradient steps):
+
+| Model | Test accuracy |
+|---|---|
+| Classical logistic regression | **96.2%** |
+| 2-qubit classifier, exact probabilities (an ideal simulator) | 93.8% |
+| … with 1 / 10 / 100 / 1,000 shots per prediction | 78.9% / 90.7% / 93.3% / 94.0% |
+
+(At 1,000 shots, slightly above the exact 93.8%: the noise randomly flips a few borderline points the exact model gets
+wrong. That is luck, not skill.)
+
+**The honest summary.** On ordinary data a quantum classifier has **no advantage**. It is slower to load, slower
+to train, noisy to read out, and here also less accurate. Known problems at scale:
+- **Barren plateaus** (McClean et al. 2018): in large random circuits the gradients vanish exponentially in the
+  number of qubits.
+- **Dequantization:** many claimed speed-ups have been matched by classical algorithms that sample the same way
+  (Tang 2019).
+
+Where it may matter is data that is **already quantum** (states coming from a quantum sensor or simulation), so
+nothing has to be loaded. As a learning exercise, though, it is ideal: the same loss, the same gradient descent, and
+a new way of computing $p$ and $\partial p/\partial\theta$.
+
+**To try it on a simulator:** Qiskit or PennyLane. PennyLane computes parameter-shift gradients automatically. This
+is Phase 4 of the [learning roadmap](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/ROADMAP.md).

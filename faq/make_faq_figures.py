@@ -1,6 +1,7 @@
 """Figures used in FAQ.md.
 
   faq/figures/roofline.png   the roofline model, with the layers of our SmallCNN placed on it
+  faq/figures/quantum_logreg.png   logistic regression vs a 2-qubit variational classifier (simulated)
 
 Run from the repo root:  .venv/bin/python faq/make_faq_figures.py
 """
@@ -194,8 +195,92 @@ def systolic():
 
 
 
+# ---------- logistic regression vs a 2-qubit variational classifier (exact state-vector simulation) ----------
+def _toy(m=400, seed=0):
+    """Same two clouds as deep-learning-foundations/practice/p02c_logistic_regression/datasets.py (standardized)."""
+    rng = np.random.default_rng(seed)
+    X = np.vstack([rng.normal([-1.0, -0.5], 0.8, (m // 2, 2)), rng.normal([1.2, 1.0], 0.8, (m // 2, 2))]).T
+    Y = np.hstack([np.zeros(m // 2), np.ones(m // 2)])
+    p = rng.permutation(m); X, Y = X[:, p], Y[p]; n = int(0.8 * m)
+    mu, sd = X[:, :n].mean(1, keepdims=True), X[:, :n].std(1, keepdims=True)
+    X = (X - mu) / sd
+    return X[:, :n], Y[:n], X[:, n:], Y[n:]
+
+
+def _ry(t):
+    c, s = np.cos(t / 2), np.sin(t / 2)
+    return np.array([[c, -s], [s, c]])
+
+
+_CNOT = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0]], float)
+_Z1 = np.diag([1.0, -1.0, 1.0, -1.0])                     # Pauli-Z on qubit 1
+
+
+def _expz(x, th):
+    """<Z on qubit 1> after  RY(x1)⊗RY(x2) → RY(θ0)⊗RY(θ1) → CNOT → I⊗RY(θ2), starting from |00>."""
+    psi = np.zeros(4); psi[0] = 1.0
+    psi = np.kron(_ry(x[0]), _ry(x[1])) @ psi             # data encoding: feature = rotation angle
+    psi = np.kron(_ry(th[0]), _ry(th[1])) @ psi           # trainable rotations
+    psi = _CNOT @ psi                                     # entangle
+    psi = np.kron(np.eye(2), _ry(th[2])) @ psi
+    return psi @ _Z1 @ psi
+
+
+def _qprob(X, th):                                        # P(qubit 1 reads 1) = (1 - <Z>)/2  (Born rule)
+    E = np.pi / 2 + X * np.pi / 4                         # scale standardized features into angles
+    return np.array([(1 - _expz(x, th)) / 2 for x in E.T])
+
+
+def _qgrad(X, Y, th):
+    """BCE gradient; d<Z>/dθk from the PARAMETER-SHIFT rule: (<Z>(θk+π/2) - <Z>(θk-π/2)) / 2."""
+    E = np.pi / 2 + X * np.pi / 4; p = _qprob(X, th); dLdp = (p - Y) / (p * (1 - p)) / len(Y); g = np.zeros(3)
+    for k in range(3):
+        tp, tm = th.copy(), th.copy(); tp[k] += np.pi / 2; tm[k] -= np.pi / 2
+        dE = np.array([(_expz(x, tp) - _expz(x, tm)) / 2 for x in E.T])
+        g[k] = np.sum(dLdp * (-dE / 2))
+    return g
+
+
+def quantum_logreg():
+    Xtr, Ytr, Xte, Yte = _toy()
+    w, b = np.zeros(2), 0.0                                # classical logistic regression: 3 parameters
+    for _ in range(500):
+        a = 1 / (1 + np.exp(-(w @ Xtr + b))); w -= 0.5 * Xtr @ (a - Ytr) / len(Ytr); b -= 0.5 * np.mean(a - Ytr)
+    acc_c = 100 * np.mean(((w @ Xte + b) > 0) == Yte)
+    th = np.random.default_rng(0).normal(0, 0.1, 3)        # quantum classifier: 3 angles
+    for _ in range(300):
+        th -= 0.5 * _qgrad(Xtr, Ytr, th)
+    pt = _qprob(Xte, th); acc_q = 100 * np.mean((pt > 0.5) == Yte)
+    rng = np.random.default_rng(1); shots = [1, 3, 10, 30, 100, 300, 1000, 3000]
+    acc_s = [np.mean([100 * np.mean((rng.binomial(s, pt) / s > 0.5) == Yte) for _ in range(200)]) for s in shots]
+
+    g1, g2 = np.meshgrid(np.linspace(-3.7, 3.7, 120), np.linspace(-3.7, 3.7, 120))
+    G = np.vstack([g1.ravel(), g2.ravel()])
+    Pc = (1 / (1 + np.exp(-(w @ G + b)))).reshape(g1.shape); Pq = _qprob(G, th).reshape(g1.shape)
+    fig, ax = plt.subplots(1, 3, figsize=(16, 4.8))
+    for a, P, t in [(ax[0], Pc, f"Classical logistic regression\np = σ(w·x + b), 3 parameters: test {acc_c:.1f}%"),
+                    (ax[1], Pq, f"2-qubit variational classifier (simulated)\np = (1 − ⟨Z⟩)/2, 3 angles: test {acc_q:.1f}%")]:
+        cs = a.contourf(g1, g2, P, levels=20, cmap="RdBu_r", alpha=0.6, vmin=0, vmax=1)
+        a.contour(g1, g2, P, levels=[0.5], colors="k", linewidths=2)
+        a.scatter(Xtr[0], Xtr[1], c=Ytr, cmap="RdBu_r", edgecolor="k", s=12)
+        a.set_title(t, fontsize=10); a.set_xlabel("x1 (standardized)"); a.set_ylabel("x2 (standardized)")
+    fig.colorbar(cs, ax=ax[1], label="P(y = 1)")
+    ax[1].text(-3.6, -3.55, "RY(x₁)⊗RY(x₂) → RY(θ₀)⊗RY(θ₁) → CNOT → RY(θ₂) → measure", fontsize=8,
+               bbox=dict(fc="white", alpha=0.85))
+    ax[2].semilogx(shots, acc_s, "o-", label="quantum, finite shots (mean of 200 runs)")
+    ax[2].axhline(acc_q, ls="--", color="C0", label=f"quantum, exact probability ({acc_q:.1f}%)")
+    ax[2].axhline(acc_c, ls=":", color="k", label=f"classical, one pass ({acc_c:.1f}%)")
+    ax[2].set_xlabel("shots (circuit repetitions) per prediction"); ax[2].set_ylabel("test accuracy (%)")
+    ax[2].set_title("A quantum prediction is an ESTIMATE:\nnoise in p ~ 1/√shots", fontsize=10); ax[2].legend(fontsize=8)
+    fig.suptitle("Same task, same loss (cross-entropy), same 3 parameters: what changes is how p is computed and differentiated")
+    fig.tight_layout(); fig.savefig(os.path.join(FIG, "quantum_logreg.png"), dpi=130); plt.close(fig)
+    print(f"quantum_logreg: classical {acc_c:.2f}%  quantum {acc_q:.2f}%  theta {np.round(th, 3)}  "
+          f"shots->acc {dict(zip(shots, np.round(acc_s, 1)))}")
+
+
 if __name__ == "__main__":
     roofline()
     lidar()
     mac_per_layer()
     systolic()
+    quantum_logreg()
