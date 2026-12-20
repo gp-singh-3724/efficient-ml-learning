@@ -900,3 +900,102 @@ a new way of computing $p$ and $\partial p/\partial\theta$.
 
 **To try it on a simulator:** Qiskit or PennyLane. PennyLane computes parameter-shift gradients automatically. This
 is Phase 4 of the [learning roadmap](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/ROADMAP.md).
+
+### Q: Explain the quantum terms in that comparison: qubit, rotation, ⟨Z⟩, Born rule, shots, CNOT, parameter shift, kernel.
+*Asked 20 Dec 2026. Follow-up to the entry above. Figure: `faq/make_faq_figures.py` → `quantum_terms()`; formulas checked numerically against the state-vector simulation*
+
+![quantum terms](faq/figures/quantum_terms.png)
+
+The whole model is a pipeline, so each term has a slot in it:
+
+```mermaid
+flowchart LR
+    S["|00⟩<br/>start state"] --> E["RY(x₁), RY(x₂)<br/>ENCODING:<br/>load the data"]
+    E --> U["RY(θ₀), RY(θ₁), CNOT, RY(θ₂)<br/>ANSATZ: the trainable<br/>'layer'"]
+    U --> M["measure qubit 1<br/>OBSERVABLE Z"]
+    M --> R["repeat S SHOTS<br/>count the 1s → p̂"]
+    R --> L["cross-entropy loss<br/>(classical computer)"]
+    L -. "PARAMETER SHIFT:<br/>new θ" .-> U
+```
+
+**1. Qubit and state vector.** One qubit is a vector of 2 numbers (amplitudes):
+$\vert\psi\rangle = \alpha\vert 0\rangle + \beta\vert 1\rangle = [\alpha, \beta]$, with $\vert\alpha\vert^2 + \vert\beta\vert^2 = 1$.
+$\vert 0\rangle = [1, 0]$ is the start, like a register reset to 0. $n$ qubits are a vector of $2^n$ amplitudes. Two
+qubits are $[a_{00}, a_{01}, a_{10}, a_{11}]$, built with the Kronecker product ⊗ (`np.kron`). In ML terms: the
+state vector is the **activation** that flows through the circuit.
+
+**2. Gates = matrices; RY = rotation.** Every gate is a unitary matrix (it keeps the length 1, so it is a rotation
+and can be undone):
+$$RY(\theta) = \begin{bmatrix}\cos\frac{\theta}{2} & -\sin\frac{\theta}{2}\\ \sin\frac{\theta}{2} & \cos\frac{\theta}{2}\end{bmatrix},\qquad
+RY(\theta)\vert 0\rangle = \left[\cos\tfrac{\theta}{2},\ \sin\tfrac{\theta}{2}\right].$$
+On the circle in the figure (left; the Bloch sphere seen from the side) this turns the arrow by $\theta$. Two RYs on
+one qubit **add their angles**. A gate is the quantum **layer**: a fixed matrix multiply, with no nonlinearity in between.
+
+**3. Encoding (feature map).** The data has to become a state first: $RY(x)$ turns the feature $x$ into an angle.
+This is why features are scaled into an angle range (here $\pi/2 + x\,\pi/4$). The encoding is where the
+nonlinearity comes from: $\cos$ and $\sin$ of the inputs.
+
+**4. Ansatz = the trainable part.** The gates with free angles $\theta$ (RY(θ₀), RY(θ₁), CNOT, RY(θ₂)) are the
+**weights**. "Ansatz" is German for "the guessed form": the architecture, chosen by hand like the number of layers.
+
+**5. CNOT = entanglement = feature mixing.** CNOT flips qubit 1 if qubit 0 is $\vert 1\rangle$. Without it, measuring
+qubit 1 would only ever see $x_2$. With it, the two features interact. The whole circuit, written out, is
+
+$$\langle Z\rangle = \cos\theta_2\,\cos(x_1' + \theta_0)\,\cos(x_2' + \theta_1)\; - \;\sin\theta_2\,\sin(x_2' + \theta_1)$$
+
+($x'$ = encoded angle). The **product** $\cos(\cdot)\cos(\cdot)$ is the CNOT's doing: it plays the role of the
+weighted sum that mixes inputs in $w^Tx$. (Checked against the simulation to 16 digits.)
+
+**6. Observable Z and expectation ⟨Z⟩.** An observable is *what you measure*. Pauli-$Z = \mathrm{diag}(1, -1)$ means
+"read 0 → +1, read 1 → −1". Its average is
+$\langle Z\rangle = \langle\psi\vert Z\vert\psi\rangle = \vert\alpha\vert^2 - \vert\beta\vert^2 \in [-1, 1]$: the height of
+the arrow in the figure. This is the circuit's **raw output**, like $z$ before the sigmoid.
+
+**7. Born rule = the "sigmoid".** Measuring gives 1 with probability $\vert\beta\vert^2$. So
+$p = \vert\beta\vert^2 = (1 - \langle Z\rangle)/2$. For one qubit with $x = 1.0$, $\theta = 0.5$:
+$\langle Z\rangle = \cos(1.5) = 0.071$, $p = \sin^2(0.75) = 0.465$. Physics squashes the output into $[0, 1]$, so no
+activation function is needed.
+
+**8. Shots.** One run (one *shot*) gives a single bit, and the state is destroyed. To get $p$ you repeat and count:
+$\hat p = (\#1\text{s})/S$. That is a binomial estimate with spread $\sqrt{p(1-p)/S}$: ±0.158 at 10 shots, ±0.050 at
+100, ±0.016 at 1,000 (middle panel). Ten times more precision costs **100× more runs**. A classical forward
+pass has no such cost.
+
+**9. Parameter-shift rule = the "backprop".** You can't read the state mid-circuit, so the chain rule cannot run
+inside it. But as a function of one angle, $\langle Z\rangle$ is a pure sine wave,
+$f(\theta) = A\cos\theta + B\sin\theta + C$, and for any sine wave
+
+$$f'(\theta) = \frac{f(\theta + \pi/2) - f(\theta - \pi/2)}{2}\quad\text{exactly.}$$
+
+Check with $f = \cos(x + \theta)$: $\tfrac12[\cos(1.5 + \tfrac{\pi}{2}) - \cos(1.5 - \tfrac{\pi}{2})] = \tfrac12[-\sin 1.5 - \sin 1.5] = -\sin 1.5 = -0.997$
+(right panel). Unlike a finite difference, the result is exact with a big step. Each shifted value, though, is itself
+estimated with shots. The chain rule then continues **outside** the circuit, on the classical computer:
+$\partial L/\partial\theta = \partial L/\partial p \cdot (-\tfrac12)\,\partial\langle Z\rangle/\partial\theta$.
+
+**10. Density matrix, trace and kernel.** $\rho(x) = \vert\psi(x)\rangle\langle\psi(x)\vert$ is the state written as a matrix
+(outer product). Any measured average is $\langle Z\rangle = \mathrm{Tr}\big(\rho(x)\, M_\theta\big)$, where
+$M_\theta = U(\theta)^\dagger Z\, U(\theta)$ is the "trained observable". The trace of a product is a dot product of the
+two matrices flattened, so this is $\langle \mathrm{vec}(\rho(x)),\ \mathrm{vec}(M_\theta)\rangle$: **a linear model on the
+feature vector $\rho(x)$**, exactly the structure of $w^Tx$. The similarity of two inputs is
+$k(x, x') = \vert\langle\psi(x)\vert\psi(x')\rangle\vert^2$, a **kernel**, as in an SVM. So a variational classifier is a
+kernel method whose features are fixed by the encoding.
+
+**11. Barren plateau.** With many qubits and a random-looking ansatz, $\partial\langle Z\rangle/\partial\theta$ is close
+to 0 almost everywhere: its variance shrinks like $2^{-n}$. Then you'd need about $4^n$ shots just to see which way is
+downhill. It is the quantum cousin of vanishing gradients, and today the main obstacle to scaling these models.
+
+**Dictionary**
+
+| Classical NN | Quantum ML |
+|---|---|
+| input vector $x$ | encoded state $\vert\psi(x)\rangle$ (feature map) |
+| activation vector | state vector ($2^n$ amplitudes) |
+| layer $W$ (any matrix) | gate (unitary matrix: a rotation, length-preserving) |
+| weights | gate angles $\theta$ |
+| architecture | ansatz |
+| mixing features ($w^Tx$) | entangling gates (CNOT) |
+| pre-activation $z$ | expectation value $\langle Z\rangle$ |
+| sigmoid | Born rule, $p = (1 - \langle Z\rangle)/2$ |
+| one forward pass | many shots (error ~ $1/\sqrt{S}$) |
+| backprop | parameter shift (2 runs per angle) |
+| vanishing gradients | barren plateaus |

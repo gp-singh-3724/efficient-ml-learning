@@ -2,6 +2,7 @@
 
   faq/figures/roofline.png   the roofline model, with the layers of our SmallCNN placed on it
   faq/figures/quantum_logreg.png   logistic regression vs a 2-qubit variational classifier (simulated)
+  faq/figures/quantum_terms.png    one qubit: rotation, <Z> and the Born rule; shots; the parameter-shift rule
 
 Run from the repo root:  .venv/bin/python faq/make_faq_figures.py
 """
@@ -278,9 +279,51 @@ def quantum_logreg():
           f"shots->acc {dict(zip(shots, np.round(acc_s, 1)))}")
 
 
+
+def quantum_terms():
+    """One qubit, x = 1.0 (data angle), θ = 0.5 (trainable angle): the words of quantum ML on one picture."""
+    x, th = 1.0, 0.5
+    ang = x + th                                           # RY angles add up on one qubit
+    ez = np.cos(ang); p = (1 - ez) / 2
+    fig, ax = plt.subplots(1, 3, figsize=(16, 5))
+    a = ax[0]; t = np.linspace(0, 2 * np.pi, 300)
+    a.plot(np.sin(t), np.cos(t), color="0.7")
+    a.annotate("", (np.sin(x), np.cos(x)), (0, 0), arrowprops=dict(arrowstyle="-|>", color="C2", lw=1.5, ls="--"))
+    a.annotate("", (np.sin(ang), np.cos(ang)), (0, 0), arrowprops=dict(arrowstyle="-|>", color="C3", lw=2.5))
+    a.plot([np.sin(ang), 0], [ez, ez], "k:"); a.plot(0, ez, "ko")
+    a.text(0.05, 1.08, "|0⟩  (⟨Z⟩ = +1)", fontsize=10); a.text(0.05, -1.17, "|1⟩  (⟨Z⟩ = −1)", fontsize=10)
+    a.text(np.sin(x) + 0.03, np.cos(x) + 0.05, "after RY(x = 1.0)\n(data loaded)", color="C2", fontsize=9)
+    a.text(np.sin(ang) + 0.05, np.cos(ang) - 0.25, "after RY(θ = 0.5)\n(trainable)", color="C3", fontsize=9)
+    a.text(-1.35, -0.8, f"⟨Z⟩ = height of the dot = cos(1.5) = {ez:.3f}\np = (1 − ⟨Z⟩)/2 = {p:.3f}", fontsize=10)
+    a.axvline(0, color="0.85", zorder=0); a.set_aspect("equal"); a.set_xlim(-1.4, 1.5); a.set_ylim(-1.3, 1.3)
+    a.set_title("Qubit state as an arrow (RY keeps it on this circle).\n⟨Z⟩ = its height; the Born rule turns it into p", fontsize=10)
+    a.set_xticks([]); a.set_yticks([])
+    rng = np.random.default_rng(0)
+    for S, c in [(10, "C0"), (100, "C1"), (1000, "C2")]:
+        est = rng.binomial(S, p, 5000) / S
+        ax[1].hist(est, bins=np.linspace(0, 1, 81), alpha=0.55, color=c, density=True,
+                   label=f"S = {S:>4} shots: spread ±{np.sqrt(p * (1 - p) / S):.3f}")
+    ax[1].axvline(p, color="k", ls="--", label=f"true p = {p:.3f}")
+    ax[1].set_xlabel("estimated p = (number of 1s) / S"); ax[1].set_ylabel("how often (5,000 repeats)")
+    ax[1].set_title("Shots: each run of the circuit gives ONE bit.\np is estimated by counting; error ~ 1/√S", fontsize=10)
+    ax[1].legend(fontsize=8)
+    T = np.linspace(-np.pi, 2 * np.pi, 400); f = lambda q: np.cos(x + q)
+    b = ax[2]; b.plot(T, f(T), color="C0", label="⟨Z⟩ as a function of θ: cos(x + θ)")
+    fp, fm = f(th + np.pi / 2), f(th - np.pi / 2); slope = (fp - fm) / 2
+    b.plot([th + np.pi / 2, th - np.pi / 2], [fp, fm], "s", color="C1", ms=9, label="the two shifted runs, θ ± π/2")
+    b.plot(th, f(th), "o", color="C3", ms=9)
+    tt = np.linspace(th - 1, th + 1, 10); b.plot(tt, f(th) + slope * (tt - th), color="C3", lw=2,
+                                                  label=f"slope = (f(θ+π/2) − f(θ−π/2))/2 = {slope:.3f}\n(exact: −sin(1.5) = {-np.sin(1.5):.3f})")
+    b.axhline(0, color="0.85", zorder=0); b.set_xlabel("trainable angle θ"); b.set_ylabel("⟨Z⟩")
+    b.set_title("Parameter shift: the curve is a sine wave, so two runs\nπ/2 either side give the EXACT slope", fontsize=10)
+    b.set_ylim(-1.15, 2.0); b.legend(fontsize=8, loc="upper center")
+    fig.tight_layout(); fig.savefig(os.path.join(FIG, "quantum_terms.png"), dpi=130); plt.close(fig)
+
+
 if __name__ == "__main__":
     roofline()
     lidar()
     mac_per_layer()
     systolic()
     quantum_logreg()
+    quantum_terms()
