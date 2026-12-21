@@ -1,6 +1,6 @@
 # Reading research papers
 
-How I read a paper so that I actually understand it, plus one note per paper I read (copy [TEMPLATE.md](TEMPLATE.md)).
+How I read a paper so that I actually understand it, and a note template ([TEMPLATE.md](TEMPLATE.md)). My notes on individual papers are kept outside this repo.
 
 ```mermaid
 flowchart LR
@@ -66,9 +66,3 @@ For efficient-ML papers in particular:
   is often the best Pass 1.
 - **Keep a reference manager** (Zotero, free) so notes and PDFs stay together.
 - **Don't fall into the reference rabbit hole:** read a cited paper only when its idea blocks understanding of this one.
-
-## Papers read
-
-| Paper | Year | Passes | One-line takeaway | Note |
-|---|---|---|---|---|
-| | | | | |

@@ -9,7 +9,7 @@ Each topic is discussed in depth first, then written up here in my own words.
 
 **[Idea log](IDEAS.md)**: my ideas with predictions written before testing, the closest existing work, and what is different.
 
-**[Papers](papers/README.md)**: how I read research papers (three passes + maths + rebuild), a note template, and the papers I've read.
+**[Papers](papers/README.md)**: how I read research papers (three passes + maths + rebuild), and a note template.
 
 **[FAQ](FAQ.md)**: every efficient-ML question I asked while learning, with answers and a diagram for each.
 
