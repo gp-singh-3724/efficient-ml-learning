@@ -30,12 +30,12 @@ Each topic is discussed in depth first, then written up here in my own words.
 ## Learning path
 
 The full plan lives in **[deep-learning-foundations/ROADMAP.md](https://github.com/gp-singh-3724/deep-learning-foundations/blob/main/ROADMAP.md)**,
-in stages S0 → S7 ordered by prerequisites. This repo carries these stages:
+in stages ordered by prerequisites, to be finished by April 2027. This repo carries these stages:
 
-- [ ] **S2 Quantum ML, with the ML it needs:** PCA, regularisation and SVMs revised right before the quantum concept that uses them; my own simulator, the parameter-shift rule, a variational classifier vs logistic regression ([FAQ](FAQ.md#q-if-logistic-regression-were-implemented-in-quantum-ml-what-would-change))
+- [ ] **S2 Quantum ML, with the ML it needs:** PCA, regularisation and SVMs right before the quantum concept that uses them; my own simulator, the parameter-shift rule, a variational classifier vs logistic regression ([FAQ](FAQ.md#q-if-logistic-regression-were-implemented-in-quantum-ml-what-would-change))
 - [ ] **S5 Efficient ML on the device:** MIT 6.5940, chapters 01–02 here, an int8 CNN on the ESP32
-- [ ] **S6 First research project:** bit flips in compressed models ([I9](IDEAS.md)), written up with figures
-- [ ] **S7 Quantum bridge:** a small neural decoder for quantum error correction, pruned and int8 on the ESP32 with measured latency; tensor-train compression vs pruning ([I7](IDEAS.md)); a real quantum-hardware run
+- [ ] **S6 Flagship project:** a small neural decoder for quantum error correction, pruned and int8 on the ESP32 with measured latency, and its bit-flip robustness ([I9](IDEAS.md))
+- [ ] **S7 April finish:** tensor-train compression vs pruning ([I7](IDEAS.md)), a real quantum-hardware run, the final write-up
 
 ## Setup
 
