@@ -35,7 +35,7 @@ in stages S0 → S7 ordered by prerequisites. This repo carries these stages:
 - [ ] **S2 Quantum ML, with the ML it needs:** PCA, regularisation and SVMs revised right before the quantum concept that uses them; my own simulator, the parameter-shift rule, a variational classifier vs logistic regression ([FAQ](FAQ.md#q-if-logistic-regression-were-implemented-in-quantum-ml-what-would-change))
 - [ ] **S5 Efficient ML on the device:** MIT 6.5940, chapters 01–02 here, an int8 CNN on the ESP32
 - [ ] **S6 First research project:** bit flips in compressed models ([I9](IDEAS.md)), written up with figures
-- [ ] **S7 Quantum bridge, deeper:** real quantum hardware, and tensor-train compression vs pruning ([I7](IDEAS.md))
+- [ ] **S7 Quantum bridge:** a small neural decoder for quantum error correction, pruned and int8 on the ESP32 with measured latency; tensor-train compression vs pruning ([I7](IDEAS.md)); a real quantum-hardware run
 
 ## Setup
 
