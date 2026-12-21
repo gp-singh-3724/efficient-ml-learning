@@ -1029,3 +1029,34 @@ downhill. It is the quantum cousin of vanishing gradients, and today the main ob
 | one forward pass | many shots (error ~ $1/\sqrt{S}$) |
 | backprop | parameter shift (2 runs per angle) |
 | vanishing gradients | barren plateaus |
+
+### Q: Is there a site that helps visualize quantum computing, like os-visualized does for operating systems?
+*Asked 21 Dec 2026*
+
+```mermaid
+flowchart LR
+    B["Bloch sphere visualizer<br/>one qubit, gates as rotations"] --> Q["Quirk<br/>circuits, live state + Bloch per qubit"]
+    Q --> C["IBM Composer<br/>same circuit on real hardware"]
+    Q --> F["Quantum Flytrap Virtual Lab<br/>interference, entanglement with photons"]
+    Q --> CR["Crumble<br/>QEC circuits, error propagation"]
+    CR --> D["Decodoku<br/>decoding the surface code as a puzzle"]
+```
+
+Yes. No single site covers everything, but these six, used in this order, follow the learning path from one qubit to
+error correction:
+
+| Site | What you see | Use it for |
+|---|---|---|
+| **[Bloch sphere visualizer](https://bloch.kherb.io)** | One qubit as a point on a sphere; each gate is a rotation you can watch | The first week: what H, X, Z and RY(θ) actually do (IBM course 1, lesson 1) |
+| **[Quirk](https://algassert.com/quirk)** (Craig Gidney) | Drag gates onto wires; amplitudes, probabilities and Bloch spheres update live after every gate. No install, up to 16 qubits | The main sandbox: Bell states, teleportation, Grover, phase estimation. Check your own simulator's numbers against it (Q01, Q08) |
+| **[IBM Quantum Composer](https://quantum.cloud.ibm.com/composer)** | Drag-and-drop circuits with a probability view and Q-sphere, and a button to run on real IBM hardware | Your first real-hardware run (S2): same circuit, simulator vs device |
+| **[Quantum Flytrap Virtual Lab](https://lab.quantumflytrap.com)** | An optical table: lasers, beam splitters, detectors; interference and entanglement with photons | Building intuition for superposition and interference without matrices |
+| **[Crumble](https://algassert.com/crumble)** (Craig Gidney, part of Stim) | Editor for error-correction circuits; shows how a single error spreads and which detectors fire | S5–S6: repetition and surface codes, and what your neural decoder's input actually is |
+| **[Decodoku](https://decodoku.itch.io/decodoku)** (James Wootton) | Surface-code decoding turned into a grid puzzle | S6: get a feel for decoding before writing one |
+
+[Quantum Country](https://quantum.country) (Nielsen and Matuschak) is not a visualizer, but an interactive essay with
+built-in spaced-repetition questions. It is a good companion to IBM course 1.
+
+**How to use them:** predict first, then check. Before adding a gate in Quirk, write down the state you expect, then
+see if the display agrees. That turns watching into the same habit as the derivations.
+
