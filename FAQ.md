@@ -38,6 +38,36 @@ for this whole repo. Quantization is lectures 5 and 6; pruning is lectures 3 and
 Note: **quantization** (storing weights in fewer bits, e.g. int8) is different from **quantum computing**.
 
 
+### Q: Give me a framework to read a research paper and understand it as well as possible.
+*Asked 21 Dec 2026. Full method and a note template: [papers/](papers/README.md)*
+
+```mermaid
+flowchart LR
+    P1["Pass 1 · 10 min<br/>abstract, intro, headings,<br/>conclusion → five Cs"] --> P2["Pass 2 · 1 h<br/>figures first, method<br/>as a pipeline → 3 sentences"]
+    P2 --> M["Maths pass<br/>derive the key equation,<br/>every symbol with its shape"]
+    M --> P3["Pass 3 · rebuild<br/>reproduce ONE number<br/>in my own code"]
+    P3 --> O["3 open questions<br/>+ 1 idea → IDEAS.md"]
+```
+
+**Keshav's three-pass method** (*How to Read a Paper*, 2007), plus two passes for depth:
+
+| Pass | Time | Read | Leaves me with |
+|---|---|---|---|
+| 1. Bird's-eye | 5–10 min | title, abstract, intro, headings, conclusion | the five Cs: Category, Context, Correctness, Contributions, Clarity; read on or stop |
+| 2. Content | ~1 h | **figures and tables first**, then the method as a pipeline; skip proofs | a 3-sentence summary in my own words: problem, key idea, evidence |
+| Maths | 30–60 min | the ONE key equation | a derivation on paper with every symbol's shape, checked numerically |
+| 3. Rebuild | hours | everything, as if re-implementing | one reproduced number or figure, and the hidden assumptions it exposed |
+
+**Test of understanding:** if I can't write the 3-sentence summary without looking, or can't say what the main
+figure compares, I haven't understood the paper yet.
+
+**Read critically** (efficient ML especially): Is the comparison at equal accuracy and budget, with tuned baselines?
+Is latency *measured on hardware* or only counted in FLOPs / MACs? Several seeds? An ablation showing which part
+causes the gain? Only small datasets? What did they not report?
+
+**What every paper leaves behind:** a note from the [template](papers/TEMPLATE.md), **three questions it does
+not answer** (the seeds of research), and **one extension idea** logged with a prediction in [IDEAS.md](IDEAS.md).
+
 ---
 
 ## Pruning
